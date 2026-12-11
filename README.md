@@ -17,6 +17,7 @@ src/core/
 data/snapshot.json  Copia de los datos incluida en la app (generada, no editar a mano).
 tools/snapshot.mjs  Regenera snapshot.json desde el Excel.
 tests/run.test.mjs  Comprueba el núcleo contra los valores que calculó el propio Excel.
+src/ui/i18n.js      Textos en es/en/tr/it/fr (géneros y países traducidos; datos del Excel tal cual).
 src/ui/app.js, app.css  Interfaz «Cinemateca» (diseño v2 aprobado): Explorar, Biblioteca, Filtros, Ficha, Por ver, Números.
 index.html          Entrada de la app (PWA).
 ```
