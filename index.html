@@ -2,148 +2,29 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mis series (prueba)</title>
-<meta name="claude:search" content="Banco de pruebas del núcleo de datos de una app personal de series vistas y por ver. Permite cargar un Excel, buscar, filtrar por plataforma, género, país y estado, abrir la ficha de cada serie y ver estadísticas calculadas. Interfaz provisional y sin estilo definitivo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis series</title>
+<meta name="claude:search" content="App personal de series vistas y por ver, cargada desde un Excel. Cada serie es un póster tipográfico del color de su género; hay biblioteca con búsqueda y filtros, ficha de cada serie, una pila de pendientes con sorteo y estadísticas. Estilo cinemateca, oscuro o claro según el móvil.">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mis series">
+<meta name="theme-color" content="#0A0A0C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<style>
-/* UI PROVISIONAL de prueba del núcleo de datos. Sin decisiones visuales: el diseño va en su propio hilo. */
-:root{color-scheme:light dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;font:16px/1.45 system-ui,-apple-system,sans-serif;padding:12px 12px 40px;max-width:760px;margin-inline:auto}
-h1{font-size:20px;margin:4px 0 8px}h2{font-size:17px;margin:20px 0 6px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,select,input,label.btn{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #8888}
-label.btn{display:inline-flex;align-items:center;cursor:pointer}
-input[type=search]{flex:1 1 100%}
-select{flex:1 1 45%}
-.tabs button[aria-pressed=true]{font-weight:700;outline:2px solid currentColor}
-.muted{opacity:.7;font-size:14px}
-ul.list{list-style:none;padding:0;margin:8px 0}
-ul.list li{border-bottom:1px solid #8884}
-ul.list button{all:unset;display:block;width:100%;padding:10px 4px;cursor:pointer}
-table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:4px 6px;border-bottom:1px solid #8884;text-align:right}td:first-child,th:first-child{text-align:left}
-.scroll{overflow-x:auto}
-.b{height:8px;background:currentColor;opacity:.5;border-radius:4px}
-dialog{max-width:min(640px,94vw);border-radius:12px}
-dl{display:grid;grid-template-columns:9em 1fr;gap:4px 10px;margin:0}dt{opacity:.7}
-.warn{border:1px solid #c80;padding:8px;border-radius:8px}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="src/ui/app.css">
 </head>
 <body>
-<h1>Mis series <span class="muted">· prueba del núcleo de datos</span></h1>
-<p id="fuente" class="muted">Cargando…</p>
-<div class="bar">
-  <label class="btn">Cargar Excel<input id="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
-  <button id="reset" type="button" hidden>Olvidar el Excel cargado</button>
-</div>
-<div class="bar tabs" style="margin-top:10px">
-  <button type="button" data-tab="lista" aria-pressed="true">Series</button>
-  <button type="button" data-tab="stats" aria-pressed="false">Estadísticas</button>
-  <button type="button" data-tab="avisos" aria-pressed="false">Avisos <span id="nav"></span></button>
-</div>
-
-<section id="lista">
-  <div class="bar" style="margin-top:10px">
-    <input id="q" type="search" placeholder="Buscar serie o categoría" autocomplete="off">
-    <select id="f-lista"><option value="todas">Vistas y por ver</option><option value="vistas">Vistas</option><option value="porver">Por ver</option></select>
-    <select id="f-estados"></select><select id="f-plataformas"></select><select id="f-generos"></select><select id="f-paises"></select>
-    <select id="orden"><option value="nombre">Orden: nombre</option><option value="pendientes">Orden: más pendientes</option><option value="horas">Orden: más horas</option><option value="fila">Orden: como en el Excel</option></select>
-  </div>
-  <p id="n" class="muted"></p>
-  <ul id="res" class="list"></ul>
-</section>
-<section id="stats" hidden></section>
-<section id="avisos" hidden></section>
-
-<dialog id="ficha"><div id="fichaBody"></div><form method="dialog"><button>Cerrar</button></form></dialog>
-
+<main id="main"><p style="padding:60px 24px;color:#8E8B84">Cargando…</p></main>
+<nav id="nav" aria-label="Secciones" hidden></nav>
+<div id="sheet" hidden></div>
 <script type="module">
-import { cargarInicial, importarArchivo, borrarLocal, filtrar, facetas, calcularStats, buscarPorId, METRICAS } from './src/core/index.js';
-{
-const $ = (s) => document.querySelector(s);
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('es-ES'));
-const ETQ_ESTADO = { completa: '✅ Completa', aldia: '✅ Al día', faltan: '⚠️ Con pendientes', confirmar: '❓ Confirmar', porver: '📋 Por ver' };
-let datos = null, origen = null;
-
-function filtro() {
-  const v = (id) => $(id).value;
-  const arr = (id) => (v(id) ? [v(id)] : []);
-  return { lista: v('#f-lista'), texto: v('#q'), estados: arr('#f-estados'), plataformas: arr('#f-plataformas'), generos: arr('#f-generos'), paises: arr('#f-paises'), orden: v('#orden'), desc: v('#orden') !== 'nombre' && v('#orden') !== 'fila' };
-}
-function rellenarSelect(id, todos, items, etq = (x) => x) {
-  const el = $(id), actual = el.value;
-  el.innerHTML = `<option value="">${esc(todos)}</option>` + items.map((x) => `<option value="${esc(x.valor)}" ${x.n ? '' : 'disabled'}>${esc(etq(x.valor))} (${x.n})</option>`).join('');
-  el.value = actual;
-}
-function pintarLista() {
-  const f = filtro();
-  const fc = facetas(datos, f);
-  rellenarSelect('#f-estados', 'Todos los estados', fc.estados, (v) => ETQ_ESTADO[v] || v);
-  rellenarSelect('#f-plataformas', 'Todas las plataformas', fc.plataformas);
-  rellenarSelect('#f-generos', 'Todos los géneros', fc.generos);
-  rellenarSelect('#f-paises', 'Todos los países', fc.paises);
-  const r = filtrar(datos, filtro());
-  $('#n').textContent = `${r.length} series`;
-  $('#res').innerHTML = r.map((s) => `<li><button data-id="${esc(s.id)}"><b>${esc(s.serie)}</b><br><span class="muted">${esc(s.plataforma)} · ${esc(s.genero || s.categoria)} · ${esc(s.pais)} · ${s.lista === 'porver' ? `Por ver · ${fmt(s.temporadas)} temp.` : `${esc(s.estado.texto)} · ${fmt(s.vistas)}/${fmt(s.total)} temp.`}</span></button></li>`).join('');
-}
-function pintarFicha(id) {
-  const s = buscarPorId(datos, id);
-  if (!s) return;
-  const filas = [['Título alternativo', s.alternativo], ['Lista', s.lista === 'porver' ? 'Por ver' : 'Vistas'], ['Plataforma', s.plataforma], ['Categoría', s.categoria], ['Género', s.genero], ['País', s.pais],
-    ...(s.lista === 'vista' ? [['Estado', s.estado.texto], ['Temporadas', `${fmt(s.vistas)} de ${fmt(s.total)}`], ['¿Terminada?', s.terminadaTexto], ['Episodios vistos', fmt(s.episodios)], ['Horas vistas', fmt(s.horas)]] : [['Temporadas', fmt(s.temporadas)], ['Prioridad', s.prioridad]]),
-    ['Notas', s.notas], ['En el Excel', `${s.origen.hoja}, fila ${s.origen.fila}`]].filter(([, v]) => v !== '' && v != null);
-  $('#fichaBody').innerHTML = `<h2>${esc(s.original)}</h2><dl>${filas.map(([k, v]) => `<dt>${esc(k)}</dt><dd style="margin:0">${esc(v)}</dd>`).join('')}</dl>`;
-  $('#ficha').showModal();
-}
-function tablaGrupo(titulo, filas, conPend) {
-  const max = Math.max(1, ...filas.map((f) => f.series));
-  return `<h2>${esc(titulo)}</h2><div class="scroll"><table><tr><th></th><th>Series</th><th>Temp.</th>${conPend ? '<th>Pend.</th>' : ''}<th>Episodios</th><th>Horas</th><th>Por ver</th></tr>${filas.filter((f) => f.series || f.porVer).map((f) => `<tr><td>${esc(f.valor)}<div class="b" style="width:${(f.series / max) * 100}%"></div></td><td>${fmt(f.series)}</td><td>${fmt(f.temporadasVistas)}</td>${conPend ? `<td>${fmt(f.temporadasPendientes)}</td>` : ''}<td>${fmt(f.episodios)}</td><td>${fmt(f.horasRedondeadas)}</td><td>${fmt(f.porVer)}</td></tr>`).join('')}</table></div>`;
-}
-function pintarStats() {
-  const st = calcularStats(datos), R = st.resumen;
-  const res = [['Series vistas', R.seriesVistas], ['Temporadas vistas', R.temporadasVistas], ['Temporadas pendientes', R.temporadasPendientes], ['% temporadas vistas', R.pctTemporadasVistas == null ? '—' : `${R.pctTemporadasVistas}%`], ['Media temp./serie', R.mediaTemporadasPorSerie ?? '—'], ['Episodios vistos', R.episodiosVistos], ['Horas vistas', R.horasVistas], ['Días sin parar', R.diasEquivalentes], ['Completas', R.completas], ['Al día', R.alDia], ['Con pendientes', R.conPendientes], ['Por confirmar', R.porConfirmar], ['En «Por ver»', R.seriesPorVer]];
-  $('#stats').innerHTML = `<h2>Resumen</h2><table>${res.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(typeof v === 'number' ? fmt(v) : v)}</td></tr>`).join('')}</table>
-    <p class="muted">Horas de TVmaze: en cadenas de EE. UU. cuentan 60 min por episodio con anuncios, así que están algo infladas.</p>
-    ${tablaGrupo('Por plataforma', st.porPlataforma, true)}${tablaGrupo('Por género', st.porGenero, true)}${tablaGrupo(`Por país (${st.paisesDistintos} países)`, st.porPais, true)}
-    <h2>Lo que más te falta</h2><table>${st.masPendientes.map((s) => `<tr><td>${esc(s.serie)} <span class="muted">${esc(s.plataforma)}</span></td><td>${fmt(s.temporadasPendientes)}</td></tr>`).join('')}</table>`;
-}
-function pintarAvisos() {
-  const a = datos.avisos;
-  $('#nav').textContent = a.length ? `(${a.length})` : '';
-  $('#avisos').innerHTML = a.length ? `<ul>${a.map((x) => `<li>${esc(x.mensaje)}</li>`).join('')}</ul>` : '<p>Sin avisos: el Excel cuadra con las reglas de datos.</p>';
-}
-function pintarTodo() {
-  const f = datos.fuente;
-  $('#reset').hidden = origen !== 'local';
-  $('#fuente').textContent = `${origen === 'local' ? 'Excel cargado en este dispositivo' : 'Copia incluida en la app'} · ${f.archivo || ''} · leído ${new Date(f.cargadoEn).toLocaleString('es-ES')}`;
-  pintarLista(); pintarStats(); pintarAvisos();
-}
-
-document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-  for (const id of ['lista', 'stats', 'avisos']) $('#' + id).hidden = id !== b.dataset.tab;
-}));
-$('#lista').addEventListener('input', pintarLista);
-$('#res').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) pintarFicha(b.dataset.id); });
-$('#file').addEventListener('change', async (e) => {
-  const file = e.target.files[0]; if (!file) return;
-  try { datos = await importarArchivo(file); origen = 'local'; pintarTodo(); }
-  catch (err) { $('#fuente').textContent = `No se pudo leer el Excel: ${err.message}`; }
-  e.target.value = '';
-});
-$('#reset').addEventListener('click', async () => {
-  borrarLocal(); ({ datos, origen } = await cargarInicial());
-  if (datos) pintarTodo(); else location.reload();
-});
-
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.endsWith('claudeusercontent.com')) navigator.serviceWorker.register('sw.js').catch(() => {});
-({ datos, origen } = await cargarInicial());
-if (datos) pintarTodo(); else { $('#fuente').textContent = 'Todavía no hay datos: toca «Cargar Excel» y elige tu archivo de series.'; $('#nav').textContent = ''; }
+import './src/ui/app.js';
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai$|claudeusercontent\.com$/.test(location.hostname)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>

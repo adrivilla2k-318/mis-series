@@ -1,8 +1,8 @@
 # Mis series · núcleo de datos
 
 App web personal (móvil) que lee el Excel «Mis series». Este directorio contiene el **núcleo de datos**
-(sin dependencias, ES modules, sin paso de compilación) y una **UI provisional** solo para probarlo.
-El diseño visual definitivo se decide en el hilo de Diseño.
+(sin dependencias, ES modules, sin paso de compilación) y la interfaz «Cinemateca».
+El diseño sale del lienzo del hilo de Diseño (v2, claro y oscuro según el iPhone).
 
 ## Estructura
 ```
@@ -17,7 +17,8 @@ src/core/
 data/snapshot.json  Copia de los datos incluida en la app (generada, no editar a mano).
 tools/snapshot.mjs  Regenera snapshot.json desde el Excel.
 tests/run.test.mjs  Comprueba el núcleo contra los valores que calculó el propio Excel.
-index.html          UI provisional de prueba.
+src/ui/app.js, app.css  Interfaz «Cinemateca» (diseño v2 aprobado): Explorar, Biblioteca, Filtros, Ficha, Por ver, Números.
+index.html          Entrada de la app (PWA).
 ```
 
 ## Comandos
@@ -59,9 +60,3 @@ La copia incluida es opcional: si `data/snapshot.json` no existe, la app arranca
 Para dar la app a otra persona, publica los mismos archivos **sin** `data/snapshot.json`. Funciona con la
 plantilla en blanco de `compartir/` (probado: 0 series, sin errores) y con una rellena.
 El botón «Olvidar el Excel cargado» solo aparece tras cargar un Excel y vuelve a la copia incluida (o a vacío si no la hay).
-
-## Publicación (GitHub Pages)
-La app se sirve desde la raíz de la rama `main` (Settings → Pages → Deploy from a branch → `main` / root).
-El repositorio es público pero **no contiene datos**: `data/` y `*.xlsx` están en `.gitignore`.
-La app arranca vacía; la primera vez se toca «Cargar Excel» y los datos quedan solo en ese móvil (localStorage).
-En cada publicación, sube la versión de `CACHE` en `sw.js` para que el móvil descargue la versión nueva.
