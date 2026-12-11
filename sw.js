@@ -1,0 +1,13 @@
+// Service worker: la app funciona sin conexión. Los datos NO pasan por aquí:
+// viven en localStorage del móvil tras cargar el Excel.
+const CACHE = 'mis-series-v1'; // súbelo en cada publicación para forzar la actualización
+const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'src/core/index.js', 'src/core/xlsx-reader.js', 'src/core/schema.js', 'src/core/model.js', 'src/core/query.js', 'src/core/stats.js', 'src/core/store.js'];
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  // Red primero (para recibir versiones nuevas), caché si no hay conexión.
+  e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((k) => k.put(e.request, c)); return r; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true })));
+});

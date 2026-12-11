@@ -1,0 +1,6 @@
+# Nunca subir datos personales
+data/
+*.xlsx
+dist/
+node_modules/
+.DS_Store
