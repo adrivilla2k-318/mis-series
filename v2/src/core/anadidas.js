@@ -82,3 +82,56 @@ export function mezclarAnadidas(datosExcel, anadidas) {
 }
 
 export { ESTADOS };
+
+// ---------- Temporadas marcadas en la ficha (v2.2)
+// cambios: { [norm(serie)]: { de: 'vista'|'porver', vistas: n, en: ISO } } para filas del Excel.
+const CLAVE_CAMBIOS = 'misSeries.cambios.v2';
+export function leerCambios() { try { const c = JSON.parse(localStorage.getItem(CLAVE_CAMBIOS) || '{}'); return c && typeof c === 'object' ? c : {}; } catch { return {}; } }
+export function guardarCambios(c) { try { localStorage.setItem(CLAVE_CAMBIOS, JSON.stringify(c)); return true; } catch { return false; } }
+
+/** Episodios y horas de las temporadas 1..n según la ficha compacta de TMDB (o null). */
+export function estimarVisto(d, n) {
+  if (!d || !n) return { episodios: null, horas: null };
+  const eps = d.temporadas.filter(([k]) => k <= n).reduce((a, [, e]) => a + e, 0);
+  return { episodios: eps || null, horas: eps && d.duracion ? Math.round((eps * d.duracion) / 6) / 10 : null };
+}
+
+/**
+ * Aplica las temporadas marcadas a los datos del Excel. Quita los cambios que el Excel ya refleja.
+ * @param {object} datosExcel
+ * @param {object} cambios  leerCambios()
+ * @param {(serie:string)=>object|null} fichaDe  ficha compacta de TMDB de una serie (caché), para pasar de Por ver a Vistas
+ * @returns {{datos, cambios}}
+ */
+export function aplicarCambios(datosExcel, cambios, fichaDe = () => null) {
+  const vigentes = {};
+  const vistas = [], porVer = [], movidas = [];
+  for (const s of datosExcel.vistas) {
+    const c = cambios[norm(s.serie)];
+    if (!c || c.de !== 'vista' || c.vistas === s.vistas) { vistas.push(s); continue; }
+    vigentes[norm(s.serie)] = c;
+    const { teFaltan, estado } = calcularEstado(c.vistas, s.total, s.terminada);
+    // Episodios y horas: los del Excel ± lo que suman/restan las temporadas marcadas (estimado con TMDB).
+    const d = fichaDe(s.serie);
+    let { episodios, horas } = s;
+    if (d && s.vistas != null) {
+      const a0 = estimarVisto(d, s.vistas), a1 = estimarVisto(d, c.vistas);
+      if (a0.episodios != null && a1.episodios != null && episodios != null) episodios = Math.max(0, episodios + a1.episodios - a0.episodios);
+      if (a0.horas != null && a1.horas != null && horas != null) horas = Math.max(0, Math.round((horas + a1.horas - a0.horas) * 10) / 10);
+    }
+    vistas.push({ ...s, vistas: c.vistas, vistasExcel: s.vistas, episodios, horas, teFaltan, estado: s.abandonada ? { ...ESTADOS.abandonada, texto: '⏹️ Abandonada' } : { ...estado }, marcada: true });
+  }
+  for (const s of datosExcel.porVer) {
+    const c = cambios[norm(s.serie)];
+    if (!c || c.de !== 'porver') { porVer.push(s); continue; }
+    vigentes[norm(s.serie)] = c;
+    const d = fichaDe(s.serie);
+    const total = s.temporadas ?? (d ? d.temporadas.length : null) ?? c.vistas;
+    const terminada = d ? (d.estado === 'Ended' || d.estado === 'Canceled' ? 'si' : 'en_emision') : 'desconocido';
+    const { teFaltan, estado } = calcularEstado(c.vistas, Math.max(total, c.vistas), terminada);
+    const est = estimarVisto(d, c.vistas);
+    movidas.push({ ...s, lista: 'vista', vistas: c.vistas, total: Math.max(total, c.vistas), temporadas: Math.max(total, c.vistas), teFaltan, estado: { ...estado },
+      terminada, episodios: est.episodios, horas: est.horas, horasFaltan: teFaltan === 0 ? 0 : null, horasFaltanEstimadas: false, marcada: true, desdePorVer: true });
+  }
+  return { datos: { ...datosExcel, vistas: [...vistas, ...movidas], porVer }, cambios: vigentes };
+}

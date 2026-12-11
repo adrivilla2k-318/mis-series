@@ -156,6 +156,41 @@ function anadirFilas(xml, shared, columnas, valores) {
 }
 
 /**
+ * Cambia celdas de filas existentes y quita filas (las de debajo suben). Sin fórmulas en las columnas tocadas.
+ * cambios: Array<{fila, valores}>; quitar: Array<fila>
+ */
+function editarFilas(xml, shared, columnas, cambios = [], quitar = []) {
+  const sd = xml.match(/<sheetData[^>]*>([\s\S]*?)<\/sheetData>/);
+  if (!sd) return xml;
+  let filas = [...sd[1].matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)].map((m) => ({ r: Number(attr(m[1], 'r')), tag: m[1], cel: celdas(m[2] || ''), xml: m[0] }));
+  const cab = filas.find((f) => f.r === 1);
+  const col = {};
+  for (const [i, c] of cab.cel) { const h = norm(valorCelda(c, shared)); for (const [k, alias] of Object.entries(columnas)) if (alias.includes(h) && !(k in col)) col[k] = i; }
+  for (const { fila, valores } of cambios) {
+    const f = filas.find((x) => x.r === fila);
+    if (!f) continue;
+    for (const [k, v] of Object.entries(valores)) {
+      if (!(k in col)) continue;
+      const i = col[k], prev = f.cel.get(i), st = prev && attr(prev.tag, 's') ? ` s="${attr(prev.tag, 's')}"` : '';
+      if (prev && /<f>/.test(prev.body)) continue; // nunca pisar fórmulas
+      f.cel.set(i, { xml: v == null || v === '' ? `<c r="${letra(i)}${fila}"${st}/>` : typeof v === 'number' ? `<c r="${letra(i)}${fila}"${st}><v>${v}</v></c>` : `<c r="${letra(i)}${fila}"${st} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>` });
+    }
+    f.xml = `<row${f.tag}>${[...f.cel.entries()].sort((a, b2) => a[0] - b2[0]).map(([, c]) => c.xml).join('')}</row>`;
+  }
+  if (quitar.length) {
+    const q = new Set(quitar);
+    filas = filas.filter((f) => !q.has(f.r));
+    const sube = (r) => r - quitar.filter((x) => x < r).length;
+    filas = filas.map((f) => {
+      const n = sube(f.r);
+      if (n === f.r) return f;
+      return { ...f, r: n, xml: f.xml.replace(/(<row\b[^>]*\sr=")(\d+)"/, `$1${n}"`).replace(/(<c\b[^>]*\sr="[A-Z]+)(\d+)"/g, `$1${n}"`) };
+    });
+  }
+  return xml.replace(sd[0], `<sheetData>${filas.map((f) => f.xml).join('')}</sheetData>`);
+}
+
+/**
  * @param {ArrayBuffer|Uint8Array} original  el .xlsx tal como se cargó
  * @param {{vistas: object[], porVer: object[]}} filas  valores por clave de COLUMNAS_VISTAS / COLUMNAS_POR_VER
  * @returns {Promise<Uint8Array>}
@@ -172,12 +207,17 @@ export async function exportarExcel(original, filas) {
   const sst = porNombre.has(sstPath) ? await textoDe(ents[porNombre.get(sstPath)]) : '';
   const shared = [...sst.matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map((m) => (m[1] || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').match(/<t[^>]*>([\s\S]*?)<\/t>/g)?.map((t) => decodeXml(t.replace(/<[^>]+>/g, ''))).join('') ?? '');
   const hoja = (clave) => { for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) if (norm(attr(m[0], 'name')) === clave) return resolver(wbPath, rel[attr(m[0], 'r:id')].t); return null; };
-  for (const [clave, cols, vals] of [[HOJAS.vistas, COLUMNAS_VISTAS, filas.vistas], [HOJAS.porVer, COLUMNAS_POR_VER, filas.porVer]]) {
-    if (!vals.length) continue;
+  const act = filas.actualizar || {}, quit = filas.quitar || {};
+  for (const [clave, cols, vals, k] of [[HOJAS.vistas, COLUMNAS_VISTAS, filas.vistas || [], 'vistas'], [HOJAS.porVer, COLUMNAS_POR_VER, filas.porVer || [], 'porVer']]) {
+    const cambios = act[k] || [], quitar = quit[k] || [];
+    if (!vals.length && !cambios.length && !quitar.length) continue;
     const ruta = hoja(clave);
     if (!ruta || !porNombre.has(ruta)) throw new Error(`No encuentro la pestaña «${clave}» en el Excel guardado.`);
     const i = porNombre.get(ruta);
-    ents[i] = reemplazar(ents[i], anadirFilas(await textoDe(ents[i]), shared, cols, vals));
+    let xml = await textoDe(ents[i]);
+    if (cambios.length || quitar.length) xml = editarFilas(xml, shared, cols, cambios, quitar);
+    if (vals.length) xml = anadirFilas(xml, shared, cols, vals);
+    ents[i] = reemplazar(ents[i], xml);
   }
   if (!/fullCalcOnLoad="1"/.test(wb)) {
     const nuevo = /<calcPr\b/.test(wb) ? wb.replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"') : wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');

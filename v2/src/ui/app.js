@@ -3,7 +3,7 @@ import {
   cargarInicial, importarArchivo, borrarLocal, filtrar, facetas, calcularStats, buscarPorId, norm,
   aplicarTmdb, actualizarTmdb, necesitaActualizar, leerCache, guardarCache,
   buscarTmdb, fichaTmdb, imagenTmdb, compactar, plataformaDeProveedor, cargarExcel,
-  leerAnadidas, guardarAnadidas, nuevaAnadida, mezclarAnadidas, exportarExcel, valoresExcel,
+  leerAnadidas, guardarAnadidas, nuevaAnadida, mezclarAnadidas, exportarExcel, valoresExcel, leerCambios, guardarCambios, aplicarCambios, estimarVisto,
   guardarLocal, guardarExcelOriginal, leerExcelOriginal, datosVacios,
 } from '../core/index.js';
 import { IDIOMAS, lang, setLang, t, fmt, p, genero, pais, codigoPais, fecha, fechaCorta, ISO } from './i18n.js';
@@ -60,11 +60,15 @@ aplicaTema();
 let datosExcel = null, datos = null, origen = null, stats = null;
 let cacheT = leerCache();
 let anadidas = leerAnadidas();
+let cambios = leerCambios(); // temporadas marcadas en la ficha (filas del Excel)
+const fichaDe = (serie) => cacheT.series[norm(serie)]?.d || null;
 let datosBase = null; // Excel + series añadidas desde la app (sin TMDB)
 const sync = { activo: false, hechas: 0, total: 0, error: '' };
 function recalcular() {
   if (datosExcel) {
-    const m = mezclarAnadidas(datosExcel, anadidas);
+    const ap = aplicarCambios(datosExcel, cambios, fichaDe);
+    if (Object.keys(ap.cambios).length !== Object.keys(cambios).length) { cambios = ap.cambios; guardarCambios(cambios); }
+    const m = mezclarAnadidas(ap.datos, anadidas);
     if (m.pendientes.length !== anadidas.length) { anadidas = m.pendientes; guardarAnadidas(anadidas); } // ya están en el Excel
     datosBase = m.datos;
   } else datosBase = null;
@@ -237,7 +241,7 @@ function vistaFicha(id) {
   const total = s.lista === 'vista' ? s.total : s.temporadas;
   let temps = '';
   const acc = s.abandonada ? 'var(--mute)' : bg;
-  for (let k = 1; k <= (total || 0); k++) temps += `<div class="tbox${s.lista === 'vista' && k <= s.vistas ? ' on' : ''}" style="--acc:${acc}"><span>T</span><b>${k}</b></div>`;
+  for (let k = 1; k <= (total || 0); k++) temps += `<button class="tbox${s.lista === 'vista' && k <= s.vistas ? ' on' : ''}" style="--acc:${acc}" data-temp="${k}" data-sid="${esc(s.id)}" aria-pressed="${s.lista === 'vista' && k <= s.vistas}" aria-label="${esc(t('markT', { n: k }))}"><span>T</span><b>${k}</b></button>`;
   const estadoLinea = s.lista === 'porver' ? t('toWatchS', { s: p(total ?? 1, 'temporada') })
     : s.abandonada ? t('abandAt', { n: s.vistas ?? '?' })
     : s.estado.codigo === 'faltan' ? (s.teFaltan === 1 ? t('left1') : t('leftN', { n: s.teFaltan }))
@@ -269,7 +273,8 @@ function vistaFicha(id) {
       ${s.alternativo ? `<div class="alt">${esc(s.alternativo)}</div>` : ''}<div class="fcat">${esc(s.categoria)}</div></div></header>
     <div class="pad fbody">
       ${gensTmdb}${prox}
-      ${total ? `<section><div class="h2row"><h2>${t('seasonsH')}</h2><b style="color:${colorEstado}">${esc(estadoLinea)}</b></div><div class="tgrid">${temps}</div></section>` : ''}
+      ${total ? `<section><div class="h2row"><h2>${t('seasonsH')}</h2><b style="color:${colorEstado}">${esc(estadoLinea)}</b></div><div class="tgrid">${temps}</div>
+        <p class="sub thelp">${esc(s.lista === 'porver' ? t('tapPV') : t('tapT'))}${s.marcada || s.desdePorVer ? ` <button class="link" data-deshacer="${esc(s.id)}">${esc(s.desdePorVer ? t('backPV') : t('undoT'))}</button>` : ''}</p></section>` : ''}
       ${horasCard}${dondeVer}
       ${s.lista === 'vista' ? `<section class="grid3"><div class="card"><b>${fmt(s.episodios)}</b><small>${t('episodes')}</small></div><div class="card"><b>${fmt(s.horas)}</b><small>${t('hours')}</small></div><div class="card"><b>${esc(codigoPais(s.pais))}</b><small>${t('origin')}</small></div></section>` : ''}
       ${s.notas ? `<section class="card note"><div class="row"><span class="eyebrow">${t('NOTE')}</span>${verificado ? `<span class="badge">${t('verified')}</span>` : ''}</div><p>${esc(s.notas)}</p></section>` : ''}
@@ -349,9 +354,9 @@ function vistaAjustes() {
   let datosHtml = '', avisosHtml = '';
   if (datos) {
     const f = datos.fuente;
-    const nA = anadidas.length;
+    const nA = pendientesExcel();
     const dl = `<button class="btn sm dl${nA ? '' : ' off'}" data-descargar ${nA ? '' : 'disabled'}>${ICON.download}${esc(t('dl'))}</button>
-      <p class="sub">${esc(t('nAdded', { s: p(nA, 'serie') }))}</p><p class="hint" id="dlmsg">${esc(ui.dlMsg || '')}</p>`;
+      <p class="sub">${esc(t('nAdded', { s: p(anadidas.length, 'serie') }))}${Object.keys(cambios).length ? ' · ' + esc(t('nMarked', { s: p(Object.keys(cambios).length, 'serie') })) : ''}</p><p class="hint" id="dlmsg">${esc(ui.dlMsg || '')}</p>`;
     datosHtml = `<div class="dcard"><div class="row"><span class="xls">${ICON.sheet}</span><span class="grow"><b>${esc(f.archivo || (f.vacio ? t('noExcel') : 'Excel'))}</b><small>${esc(t('readOn', { d: fecha(f.cargadoEn) }))}${origen === 'incluida' ? ' · ' + esc(t('bundled')) : ''}</small></span></div>
       ${dl}
       <div class="row gap8"><span class="cnt"><b>${fmt(datos.vistas.length)}</b><small>${t('watched')}</small></span><span class="cnt"><b>${fmt(datos.porVer.length)}</b><small>${t('toWatch')}</small></span></div>
@@ -475,6 +480,32 @@ function anadir(lista) {
   recalcular(); add.ficha = null;
   toast(lista === 'vista' ? t('addedV') : t('addedP')); render();
 }
+function marcarTemporada(id, k) {
+  const s = buscarPorId(datos, id);
+  if (!s) return;
+  const key = norm(s.serie);
+  if (s.anadida) {
+    const a = anadidas.find((x) => x.clave === s.id); if (!a) return;
+    if (a.lista === 'porver') { a.lista = 'vista'; a.vistas = k; }
+    else a.vistas = k === a.vistas ? Math.max(1, k - 1) : k;
+    Object.assign(a, estimarVisto(fichaDe(a.serie), a.vistas));
+    guardarAnadidas(anadidas);
+  } else if (s.lista === 'porver' || s.desdePorVer) {
+    const prev = cambios[key]?.vistas;
+    cambios[key] = { de: 'porver', vistas: prev === k ? Math.max(1, k - 1) : k, en: new Date().toISOString() };
+    guardarCambios(cambios);
+  } else {
+    const original = s.vistasExcel ?? s.vistas;
+    const nuevo = k === s.vistas ? Math.max(1, k - 1) : k;
+    if (nuevo === original) delete cambios[key]; else cambios[key] = { de: 'vista', vistas: nuevo, en: new Date().toISOString() };
+    guardarCambios(cambios);
+  }
+  const antes = s.lista;
+  enSitio(recalcular);
+  toast(antes === 'porver' ? t('movedV') : t('markedT', { n: buscarPorId(datos, id)?.vistas ?? k }));
+}
+const juntaNotas = (a, b) => (a ? `${a.trim()}${/[.!?…)]$/.test(a.trim()) ? '' : '.'} ${b}` : b);
+const pendientesExcel = () => anadidas.length + Object.keys(cambios).length;
 async function descargarExcel() {
   ui.dlMsg = '';
   try {
@@ -483,7 +514,21 @@ async function descargarExcel() {
       if (!datosExcel.fuente.vacio) { ui.dlMsg = t('dlNeedExcel'); return enSitio(() => {}); }
       base = new Uint8Array(await (await fetch('plantilla.xlsx')).arrayBuffer());
     }
-    const out = await exportarExcel(base, { vistas: anadidas.filter((a) => a.lista === 'vista').map(valoresExcel), porVer: anadidas.filter((a) => a.lista === 'porver').map(valoresExcel) });
+    // Temporadas marcadas en filas del Excel y series que pasan de Por ver a Vistas
+    const actualizar = { vistas: [] }, quitar = { porVer: [] }, movidas = [];
+    for (const s of datos.vistas.filter((x) => x.marcada && !x.anadida)) {
+      if (s.desdePorVer) {
+        quitar.porVer.push(s.origen.fila);
+        movidas.push({ serie: s.serie, plataforma: s.plataforma === '?' ? '' : s.plataforma, categoria: s.categoria, vistas: s.vistas, total: s.total,
+          terminada: s.terminada === 'si' ? 'Sí' : s.terminada === 'en_emision' ? 'En emisión' : '', notas: juntaNotas(s.notas, t('xMoved')),
+          episodios: s.episodios, horas: s.horas, pais: s.pais, favorita: s.favorita ? 'Sí' : '', tmdb: s.tmdb?.id || s.tmdbId });
+      } else {
+        const base0 = datosExcel.vistas.find((x) => x.id === s.id);
+        actualizar.vistas.push({ fila: s.origen.fila, valores: { vistas: s.vistas, total: s.total, episodios: s.episodios, horas: s.horas,
+          notas: juntaNotas(base0?.notas, t('xMarked', { a: base0?.vistas ?? '?', b: s.vistas })) } });
+      }
+    }
+    const out = await exportarExcel(base, { vistas: [...movidas, ...anadidas.filter((a) => a.lista === 'vista').map(valoresExcel)], porVer: anadidas.filter((a) => a.lista === 'porver').map(valoresExcel), actualizar, quitar });
     const nombre = datosExcel.fuente.archivo || 'Mis series.xlsx';
     const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const aEl = document.createElement('a'); aEl.href = url; aEl.download = nombre; document.body.append(aEl); aEl.click(); aEl.remove();
@@ -491,7 +536,7 @@ async function descargarExcel() {
     // El Excel descargado pasa a ser el de la app: las añadidas ya forman parte de él.
     const nuevo = await cargarExcel(out.slice().buffer); nuevo.fuente.archivo = nombre;
     datosExcel = nuevo; guardarLocal(nuevo); guardarExcelOriginal(out); origen = 'local';
-    anadidas = []; guardarAnadidas(anadidas); ui.dlMsg = t('dlDone');
+    anadidas = []; guardarAnadidas(anadidas); cambios = {}; guardarCambios(cambios); ui.dlMsg = t('dlDone');
     enSitio(recalcular);
   } catch (e) { ui.dlMsg = t('readErr', { e: e.message }); enSitio(() => {}); }
 }
@@ -605,10 +650,12 @@ document.addEventListener('click', async (e) => {
   else if (d.addp !== undefined) anadir('porver');
   else if (d.quitar) { anadidas = anadidas.filter((a) => a.clave !== d.quitar); guardarAnadidas(anadidas); recalcular(); history.length > 1 ? history.back() : (location.hash = ultimaTab); }
   else if (d.descargar !== undefined) descargarExcel();
+  else if (d.temp) marcarTemporada(d.sid, Number(d.temp));
+  else if (d.deshacer) { const s = buscarPorId(datos, d.deshacer); if (s) { delete cambios[norm(s.serie)]; guardarCambios(cambios); enSitio(recalcular); } }
   else if (d.tmdbOn !== undefined) { cacheT.activo = !cacheT.activo; guardarCache(cacheT); enSitio(recalcular); if (cacheT.activo) sincronizar(); }
   else if (d.tmdbSync !== undefined) sincronizar(true);
   else if (d.olvidar !== undefined) {
-    borrarLocal(); anadidas = []; guardarAnadidas(anadidas); ({ datos: datosExcel, origen } = await cargarInicial()); recalcular();
+    borrarLocal(); anadidas = []; guardarAnadidas(anadidas); cambios = {}; guardarCambios(cambios); ({ datos: datosExcel, origen } = await cargarInicial()); recalcular();
     location.hash = 'explorar'; render();
   }
 });

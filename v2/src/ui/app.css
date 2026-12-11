@@ -225,3 +225,7 @@ body[data-view=ajustes] #main{padding-bottom:40px}
 .welcome2{display:flex;flex-direction:column;gap:16px;margin-top:24px}
 .welcome .btn+.btn{margin-top:10px}
 .sheet.quiet{animation:none}
+button.tbox{background:transparent;font:inherit;cursor:pointer;width:100%;padding:0;-webkit-tap-highlight-color:transparent}
+button.tbox.on{background:var(--inv)}
+button.tbox:active{transform:scale(.96)}
+.thelp{margin:10px 0 0;font-size:13px}.thelp .link{font-size:13px}
