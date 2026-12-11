@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis series v2</title>
+<meta name="claude:search" content="App personal de series vistas y por ver, cargada desde un Excel. Cada serie es un póster tipográfico del color de su género; hay biblioteca con búsqueda y filtros, ficha de cada serie, una pila de pendientes con sorteo y estadísticas. Estilo cinemateca, oscuro o claro según el móvil.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Series v2">
+<meta name="theme-color" content="#0A0A0C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="src/ui/app.css">
+</head>
+<body>
+<main id="main"><p style="padding:60px 24px;color:#8E8B84">Cargando…</p></main>
+<nav id="nav" aria-label="Secciones" hidden></nav>
+<div id="sheet" hidden></div>
+<script type="module">
+import './src/ui/app.js';
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai$|claudeusercontent\.com$/.test(location.hostname)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

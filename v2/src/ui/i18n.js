@@ -1,0 +1,197 @@
+// Textos de la interfaz en 5 idiomas. Solo se traduce la app: los títulos, categorías y notas
+// salen tal cual del Excel. Los géneros (9 fijos) y los países (vía Intl) sí se traducen.
+
+export const IDIOMAS = [['es', 'Español'], ['en', 'English'], ['tr', 'Türkçe'], ['it', 'Italiano'], ['fr', 'Français']];
+
+// Sustantivos con plural: [singular, plural]
+const W = {
+  es: { serie: ['serie', 'series'], temporada: ['temporada', 'temporadas'], pais: ['país', 'países'], hora: ['hora', 'horas'], resultado: ['resultado', 'resultados'], aviso: ['aviso', 'avisos'] },
+  en: { serie: ['show', 'shows'], temporada: ['season', 'seasons'], pais: ['country', 'countries'], hora: ['hour', 'hours'], resultado: ['result', 'results'], aviso: ['warning', 'warnings'] },
+  tr: { serie: ['dizi', 'dizi'], temporada: ['sezon', 'sezon'], pais: ['ülke', 'ülke'], hora: ['saat', 'saat'], resultado: ['sonuç', 'sonuç'], aviso: ['uyarı', 'uyarı'] },
+  it: { serie: ['serie', 'serie'], temporada: ['stagione', 'stagioni'], pais: ['paese', 'paesi'], hora: ['ora', 'ore'], resultado: ['risultato', 'risultati'], aviso: ['avviso', 'avvisi'] },
+  fr: { serie: ['série', 'séries'], temporada: ['saison', 'saisons'], pais: ['pays', 'pays'], hora: ['heure', 'heures'], resultado: ['résultat', 'résultats'], aviso: ['avertissement', 'avertissements'] },
+};
+
+export const GENERO_TXT = {
+  es: {},
+  en: { 'Thriller': 'Thriller', 'Drama': 'Drama', 'Ciencia ficción': 'Sci-fi', 'Comedia': 'Comedy', 'Crimen / Policíaca': 'Crime', 'Superhéroes': 'Superhero', 'Fantasía': 'Fantasy', 'Acción': 'Action', 'Otros': 'Other' },
+  tr: { 'Thriller': 'Gerilim', 'Drama': 'Dram', 'Ciencia ficción': 'Bilim kurgu', 'Comedia': 'Komedi', 'Crimen / Policíaca': 'Suç / Polisiye', 'Superhéroes': 'Süper kahraman', 'Fantasía': 'Fantastik', 'Acción': 'Aksiyon', 'Otros': 'Diğer' },
+  it: { 'Thriller': 'Thriller', 'Drama': 'Drammatico', 'Ciencia ficción': 'Fantascienza', 'Comedia': 'Commedia', 'Crimen / Policíaca': 'Crime / Poliziesco', 'Superhéroes': 'Supereroi', 'Fantasía': 'Fantasy', 'Acción': 'Azione', 'Otros': 'Altro' },
+  fr: { 'Thriller': 'Thriller', 'Drama': 'Drame', 'Ciencia ficción': 'Science-fiction', 'Comedia': 'Comédie', 'Crimen / Policíaca': 'Policier', 'Superhéroes': 'Super-héros', 'Fantasía': 'Fantasy', 'Acción': 'Action', 'Otros': 'Autres' },
+};
+
+// País tal como está en el Excel → código ISO (para traducir el nombre con Intl.DisplayNames).
+export const ISO = { 'EE. UU.': 'US', 'Reino Unido': 'GB', 'Alemania': 'DE', 'Suecia': 'SE', 'España': 'ES', 'Francia': 'FR', 'Australia': 'AU',
+  'Noruega': 'NO', 'Islandia': 'IS', 'Dinamarca': 'DK', 'Italia': 'IT', 'Bélgica': 'BE', 'Japón': 'JP', 'Corea del Sur': 'KR', 'Canadá': 'CA',
+  'Brasil': 'BR', 'Israel': 'IL', 'Polonia': 'PL', 'Rusia': 'RU', 'Turquía': 'TR', 'Argentina': 'AR', 'México': 'MX', 'Países Bajos': 'NL',
+  'Irlanda': 'IE', 'Finlandia': 'FI', 'India': 'IN', 'China': 'CN', 'Colombia': 'CO', 'Chile': 'CL', 'Austria': 'AT', 'Suiza': 'CH', 'Portugal': 'PT', 'Nueva Zelanda': 'NZ', 'Sudáfrica': 'ZA' };
+
+const T = {
+  es: {
+    tFav: 'Favoritas', fav: 'Favorita', tAband: 'Abandonadas', ABANDONED: 'ABANDONADA', abandAt: 'Abandonada en la T{n}', sAband: 'abandonadas', without: 'sin {x}', tapHelp: 'Toca una vez para incluir y dos para excluir', byHours: ', las más cortas de terminar primero', hLeftCard: 'para ponerte al día', hEst: 'Estimado: tus horas por temporada × temporadas que faltan', hLeftT: 'te faltan', hDays: '≈ {n} días', hEstShort: 'estimado',
+    look: 'Apariencia', auto: 'Auto', light: 'Claro', dark: 'Oscuro', preview: 'ASÍ SE VERÁ', langNote: 'Solo cambia la app. Los nombres, categorías y notas de tu Excel se quedan como están.', watched: 'vistas', toWatch: 'por ver', warnT: 'Avisos del Excel', wPlat: '{s} sin plataforma en Italia', wTerm: '{s} sin saber si terminaron', wTermSub: 'Columna «¿Terminada?» con «?»', otherWarn: 'Otros avisos', version: 'Mis series · versión 2 · solo consulta',
+    brand: 'MIS SERIES', w1: 'Tu cinemateca,', w2: 'en el bolsillo.', wtxt: 'Carga tu Excel «Mis series» para empezar. Los datos se quedan solo en este dispositivo.',
+    loadExcel: 'Cargar Excel', readErr: 'No he podido leer el Excel: {e}', search: 'Buscar', settings: 'Ajustes',
+    cont: 'SIGUE CON', nextS: 'Te falta la T{n}', leftS: 'Te faltan {n} temporadas', most: 'Lo que más te falta', byGenre: 'Explora por género',
+    world: 'Vuelta al mundo', worldSub: 'Series vistas por país de origen', pile: '{n} en la pila', tonightQ: '¿Qué ves esta noche?',
+    library: 'Biblioteca', filters: 'Filtros', searchAmong: 'Busca entre {n} series', tFaltan: 'Te faltan', tAldia: 'Al día', tCompleta: 'Completas', tAll: 'Todas', tConfirm: 'Confirmar',
+    rmFilters: 'Quitar filtros', mostFirst: ', las que más te faltan primero', noMatch: 'Ninguna serie con estos filtros.',
+    filter: 'Filtrar', clear: 'Limpiar', GENRE: 'GÉNERO', PLATFORM: 'PLATAFORMA', COUNTRY: 'PAÍS DE ORIGEN', moreC: '+{n} países', less: 'Ver menos', seeRes: 'Ver {r}',
+    unconf: 'Sin confirmar', notFound: 'No encuentro esa serie.', back: 'Volver', TOWATCH: 'POR VER', ENDED: 'TERMINADA', ONAIR: 'EN EMISIÓN', AIRUNK: 'EMISIÓN SIN CONFIRMAR',
+    seasonsH: 'Temporadas', toWatchS: '{s} por ver', left1: 'Te falta 1', leftN: 'Te faltan {n}', toConfirm: 'Por confirmar', eCompleta: 'Completa', eAldia: 'Al día',
+    episodes: 'episodios', hours: 'horas', origin: 'origen', NOTE: 'NOTA', verified: 'Verificado', PRIORITY: 'PRIORIDAD', moreGP: 'Más {g} de {p}', moreG: 'Más {g}',
+    tvmaze: 'Episodios y horas: TVmaze.', inExcel: 'En tu Excel: {h}, fila {f}.',
+    pileH: 'La pila', pileEmpty: 'Tu lista «Por ver» está vacía.', pileSub: '{s} por ver · {t}', TONIGHT: '¿QUÉ VEO ESTA NOCHE?', noShort: 'No hay series cortas en la pila.', another: 'Otra', shortOnly: 'Solo cortas',
+    numbers: 'Números', EQUALS: 'EQUIVALE A', days: 'días sin parar viendo series.', pct: 'de tus temporadas<br>ya están vistas', seenN: '{n} vistas', leftN2: '{n} te faltan',
+    STATE: 'ESTADO DE TUS {n} SERIES', sCompleta: 'completas', sAldia: 'al día', sFaltan: 'con pendientes', andConfirm: 'Y {s} por confirmar.', measure: 'Medir por',
+    mSeries: 'Series', mTemp: 'Temp.', mEp: 'Episodios', mH: 'Horas', genreMap: 'Tu mapa de géneros', platforms: 'Plataformas', fromWhere: 'De dónde vienen', andMore: 'Y {p} más',
+    tvmazeLong: 'Episodios y horas de TVmaze. En series de cadenas de EE. UU. cuenta 60 min por episodio con anuncios, así que las horas están algo infladas.',
+    language: 'Idioma', yourData: 'Tus datos', readOn: 'leído el {d}', bundled: 'copia incluida en la app', update: 'Actualizar Excel', forget: 'Olvidar datos',
+    warnings: '{a} en el Excel', noWarn: 'Sin avisos: el Excel cumple las reglas de datos.', onlyApp: 'Solo se traduce la app: los títulos, categorías y notas salen tal cual de tu Excel.',
+    nExplore: 'Explorar', nLibrary: 'Biblioteca', nPile: 'Por ver', nNumbers: 'Números',
+  },
+  en: {
+    tFav: 'Favourites', fav: 'Favourite', tAband: 'Dropped', ABANDONED: 'DROPPED', abandAt: 'Dropped at S{n}', sAband: 'dropped', without: 'not {x}', tapHelp: 'Tap once to include, twice to exclude', byHours: ', quickest to finish first', hLeftCard: 'to catch up', hEst: 'Estimate: your hours per season × seasons left', hLeftT: 'left to watch', hDays: '≈ {n} days', hEstShort: 'estimate',
+    look: 'Appearance', auto: 'Auto', light: 'Light', dark: 'Dark', preview: 'PREVIEW', langNote: 'Only the app changes. Titles, categories and notes from your Excel stay as they are.', watched: 'watched', toWatch: 'to watch', warnT: 'Excel warnings', wPlat: '{s} with no platform in Italy', wTerm: '{s} not known to have ended', wTermSub: '“¿Terminada?” column set to “?”', otherWarn: 'Other warnings', version: 'Mis series · version 2 · view only',
+    brand: 'MY SHOWS', w1: 'Your film library,', w2: 'in your pocket.', wtxt: 'Load your «Mis series» Excel to start. Your data stays on this device only.',
+    loadExcel: 'Load Excel', readErr: 'Could not read the Excel: {e}', search: 'Search', settings: 'Settings',
+    cont: 'CONTINUE WITH', nextS: 'Season {n} left', leftS: '{n} seasons left', most: 'Most left to watch', byGenre: 'Explore by genre',
+    world: 'Around the world', worldSub: 'Shows watched by country of origin', pile: '{n} in the pile', tonightQ: 'What are you watching tonight?',
+    library: 'Library', filters: 'Filters', searchAmong: 'Search {n} shows', tFaltan: 'Behind', tAldia: 'Up to date', tCompleta: 'Finished', tAll: 'All', tConfirm: 'To confirm',
+    rmFilters: 'Clear filters', mostFirst: ', most behind first', noMatch: 'No shows match these filters.',
+    filter: 'Filter', clear: 'Clear', GENRE: 'GENRE', PLATFORM: 'PLATFORM', COUNTRY: 'COUNTRY OF ORIGIN', moreC: '+{n} countries', less: 'Show less', seeRes: 'See {r}',
+    unconf: 'Unconfirmed', notFound: 'Show not found.', back: 'Back', TOWATCH: 'TO WATCH', ENDED: 'ENDED', ONAIR: 'ON AIR', AIRUNK: 'STATUS UNCONFIRMED',
+    seasonsH: 'Seasons', toWatchS: '{s} to watch', left1: '1 left', leftN: '{n} left', toConfirm: 'To confirm', eCompleta: 'Finished', eAldia: 'Up to date',
+    episodes: 'episodes', hours: 'hours', origin: 'origin', NOTE: 'NOTE', verified: 'Verified', PRIORITY: 'PRIORITY', moreGP: 'More {g} from {p}', moreG: 'More {g}',
+    tvmaze: 'Episodes and hours: TVmaze.', inExcel: 'In your Excel: {h}, row {f}.',
+    pileH: 'The pile', pileEmpty: 'Your «To watch» list is empty.', pileSub: '{s} to watch · {t}', TONIGHT: 'WHAT SHOULD I WATCH TONIGHT?', noShort: 'No short shows in the pile.', another: 'Another', shortOnly: 'Short only',
+    numbers: 'Numbers', EQUALS: "THAT'S", days: 'days of non-stop TV.', pct: 'of your seasons<br>already watched', seenN: '{n} watched', leftN2: '{n} left',
+    STATE: 'STATUS OF YOUR {n} SHOWS', sCompleta: 'finished', sAldia: 'up to date', sFaltan: 'behind', andConfirm: 'Plus {s} to confirm.', measure: 'Measure by',
+    mSeries: 'Shows', mTemp: 'Seasons', mEp: 'Episodes', mH: 'Hours', genreMap: 'Your genre map', platforms: 'Platforms', fromWhere: 'Where they come from', andMore: 'And {p} more',
+    tvmazeLong: 'Episodes and hours from TVmaze. For US network shows it counts 60 min per episode including ads, so hours are slightly inflated.',
+    language: 'Language', yourData: 'Your data', readOn: 'read on {d}', bundled: 'copy bundled with the app', update: 'Update Excel', forget: 'Forget data',
+    warnings: '{a} in the Excel', noWarn: 'No warnings: the Excel follows the data rules.', onlyApp: 'Only the app is translated: titles, categories and notes stay as in your Excel.',
+    nExplore: 'Explore', nLibrary: 'Library', nPile: 'To watch', nNumbers: 'Numbers',
+  },
+  tr: {
+    tFav: 'Favoriler', fav: 'Favori', tAband: 'Bırakılanlar', ABANDONED: 'BIRAKILDI', abandAt: '{n}. sezonda bırakıldı', sAband: 'bırakıldı', without: '{x} hariç', tapHelp: 'Dahil etmek için bir, hariç tutmak için iki kez dokun', byHours: ', en kısa sürede bitecekler önce', hLeftCard: 'yetişmek için', hEst: 'Tahmin: sezon başına saatlerin × kalan sezonlar', hLeftT: 'kaldı', hDays: '≈ {n} gün', hEstShort: 'tahmini',
+    look: 'Görünüm', auto: 'Otomatik', light: 'Açık', dark: 'Koyu', preview: 'ÖNİZLEME', langNote: 'Sadece uygulama değişir. Excel’deki adlar, kategoriler ve notlar olduğu gibi kalır.', watched: 'izlendi', toWatch: 'izlenecek', warnT: 'Excel uyarıları', wPlat: 'İtalya’da platformu olmayan {s}', wTerm: 'Bitip bitmediği bilinmeyen {s}', wTermSub: '“¿Terminada?” sütununda “?”', otherWarn: 'Diğer uyarılar', version: 'Mis series · sürüm 2 · sadece görüntüleme',
+    brand: 'DİZİLERİM', w1: 'Cep sinematekin,', w2: 'hep yanında.', wtxt: 'Başlamak için «Mis series» Excel dosyanı yükle. Veriler yalnızca bu cihazda kalır.',
+    loadExcel: 'Excel yükle', readErr: 'Excel okunamadı: {e}', search: 'Ara', settings: 'Ayarlar',
+    cont: 'DEVAM ET', nextS: '{n}. sezon kaldı', leftS: '{n} sezon kaldı', most: 'En çok eksiğin olanlar', byGenre: 'Türe göre keşfet',
+    world: 'Dünya turu', worldSub: 'Yapım ülkesine göre izlenen diziler', pile: 'Listede {n} dizi', tonightQ: 'Bu akşam ne izliyorsun?',
+    library: 'Kitaplık', filters: 'Filtreler', searchAmong: '{n} dizi içinde ara', tFaltan: 'Eksik', tAldia: 'Güncel', tCompleta: 'Bitenler', tAll: 'Tümü', tConfirm: 'Doğrulanacak',
+    rmFilters: 'Filtreleri kaldır', mostFirst: ', en çok eksik olanlar önce', noMatch: 'Bu filtrelere uyan dizi yok.',
+    filter: 'Filtrele', clear: 'Temizle', GENRE: 'TÜR', PLATFORM: 'PLATFORM', COUNTRY: 'YAPIM ÜLKESİ', moreC: '+{n} ülke', less: 'Daha az', seeRes: '{r} göster',
+    unconf: 'Belirsiz', notFound: 'Dizi bulunamadı.', back: 'Geri', TOWATCH: 'İZLENECEK', ENDED: 'BİTTİ', ONAIR: 'YAYINDA', AIRUNK: 'YAYIN DURUMU BELİRSİZ',
+    seasonsH: 'Sezonlar', toWatchS: '{s} izlenecek', left1: '1 kaldı', leftN: '{n} kaldı', toConfirm: 'Doğrulanacak', eCompleta: 'Bitti', eAldia: 'Güncel',
+    episodes: 'bölüm', hours: 'saat', origin: 'ülke', NOTE: 'NOT', verified: 'Doğrulandı', PRIORITY: 'ÖNCELİK', moreGP: 'Daha fazla {g} · {p}', moreG: 'Daha fazla {g}',
+    tvmaze: 'Bölüm ve saatler: TVmaze.', inExcel: 'Excel’de: {h}, satır {f}.',
+    pileH: 'Liste', pileEmpty: 'İzleme listen boş.', pileSub: '{s} izlenecek · {t}', TONIGHT: 'BU AKŞAM NE İZLESEM?', noShort: 'Listede kısa dizi yok.', another: 'Başka', shortOnly: 'Sadece kısalar',
+    numbers: 'Rakamlar', EQUALS: 'TAM TAMINA', days: 'gün aralıksız dizi izlemek.', pct: 'sezonlarının<br>izlendi', seenN: '{n} izlendi', leftN2: '{n} kaldı',
+    STATE: '{n} DİZİNİN DURUMU', sCompleta: 'bitti', sAldia: 'güncel', sFaltan: 'eksik', andConfirm: 'Ayrıca {s} doğrulanacak.', measure: 'Ölçüt',
+    mSeries: 'Dizi', mTemp: 'Sezon', mEp: 'Bölüm', mH: 'Saat', genreMap: 'Tür haritan', platforms: 'Platformlar', fromWhere: 'Nereden geliyorlar', andMore: 'Ve {p} daha',
+    tvmazeLong: 'Bölüm ve saatler TVmaze’den. ABD kanallarının dizilerinde reklamlarla bölüm başına 60 dk sayılır, bu yüzden saatler biraz fazladır.',
+    language: 'Dil', yourData: 'Verilerin', readOn: '{d} tarihinde okundu', bundled: 'uygulamaya dahil kopya', update: 'Excel’i güncelle', forget: 'Verileri unut',
+    warnings: 'Excel’de {a}', noWarn: 'Uyarı yok: Excel veri kurallarına uyuyor.', onlyApp: 'Yalnızca uygulama çevrilir: dizi adları, kategoriler ve notlar Excel’deki gibi kalır.',
+    nExplore: 'Keşfet', nLibrary: 'Kitaplık', nPile: 'İzlenecek', nNumbers: 'Rakamlar',
+  },
+  it: {
+    tFav: 'Preferite', fav: 'Preferita', tAband: 'Abbandonate', ABANDONED: 'ABBANDONATA', abandAt: 'Abbandonata alla S{n}', sAband: 'abbandonate', without: 'senza {x}', tapHelp: 'Tocca una volta per includere e due per escludere', byHours: ', prima le più veloci da finire', hLeftCard: 'per metterti in pari', hEst: 'Stima: le tue ore per stagione × stagioni mancanti', hLeftT: 'ti mancano', hDays: '≈ {n} giorni', hEstShort: 'stima',
+    look: 'Aspetto', auto: 'Auto', light: 'Chiaro', dark: 'Scuro', preview: 'ANTEPRIMA', langNote: 'Cambia solo l’app. Titoli, categorie e note del tuo Excel restano come sono.', watched: 'viste', toWatch: 'da vedere', warnT: 'Avvisi dell’Excel', wPlat: '{s} senza piattaforma in Italia', wTerm: '{s} senza sapere se sono finite', wTermSub: 'Colonna «¿Terminada?» con «?»', otherWarn: 'Altri avvisi', version: 'Mis series · versione 2 · sola consultazione',
+    brand: 'LE MIE SERIE', w1: 'La tua cineteca,', w2: 'in tasca.', wtxt: 'Carica il tuo Excel «Mis series» per iniziare. I dati restano solo su questo dispositivo.',
+    loadExcel: 'Carica Excel', readErr: 'Non sono riuscito a leggere l’Excel: {e}', search: 'Cerca', settings: 'Impostazioni',
+    cont: 'CONTINUA CON', nextS: 'Ti manca la S{n}', leftS: 'Ti mancano {n} stagioni', most: 'Quello che ti manca di più', byGenre: 'Esplora per genere',
+    world: 'Giro del mondo', worldSub: 'Serie viste per paese d’origine', pile: '{n} in pila', tonightQ: 'Cosa guardi stasera?',
+    library: 'Libreria', filters: 'Filtri', searchAmong: 'Cerca tra {n} serie', tFaltan: 'Ti mancano', tAldia: 'In pari', tCompleta: 'Complete', tAll: 'Tutte', tConfirm: 'Da confermare',
+    rmFilters: 'Togli i filtri', mostFirst: ', prima quelle a cui manca di più', noMatch: 'Nessuna serie con questi filtri.',
+    filter: 'Filtra', clear: 'Azzera', GENRE: 'GENERE', PLATFORM: 'PIATTAFORMA', COUNTRY: 'PAESE D’ORIGINE', moreC: '+{n} paesi', less: 'Mostra meno', seeRes: 'Vedi {r}',
+    unconf: 'Non confermata', notFound: 'Serie non trovata.', back: 'Indietro', TOWATCH: 'DA VEDERE', ENDED: 'CONCLUSA', ONAIR: 'IN CORSO', AIRUNK: 'STATO DA CONFERMARE',
+    seasonsH: 'Stagioni', toWatchS: '{s} da vedere', left1: 'Ti manca 1', leftN: 'Ti mancano {n}', toConfirm: 'Da confermare', eCompleta: 'Completa', eAldia: 'In pari',
+    episodes: 'episodi', hours: 'ore', origin: 'origine', NOTE: 'NOTA', verified: 'Verificato', PRIORITY: 'PRIORITÀ', moreGP: 'Altro {g} · {p}', moreG: 'Altro {g}',
+    tvmaze: 'Episodi e ore: TVmaze.', inExcel: 'Nel tuo Excel: {h}, riga {f}.',
+    pileH: 'La pila', pileEmpty: 'La tua lista «Da vedere» è vuota.', pileSub: '{s} da vedere · {t}', TONIGHT: 'COSA GUARDO STASERA?', noShort: 'Nessuna serie breve in pila.', another: 'Un’altra', shortOnly: 'Solo brevi',
+    numbers: 'Numeri', EQUALS: 'EQUIVALE A', days: 'giorni di serie senza sosta.', pct: 'delle tue stagioni<br>sono già viste', seenN: '{n} viste', leftN2: '{n} ti mancano',
+    STATE: 'STATO DELLE TUE {n} SERIE', sCompleta: 'complete', sAldia: 'in pari', sFaltan: 'con arretrati', andConfirm: 'E {s} da confermare.', measure: 'Misura per',
+    mSeries: 'Serie', mTemp: 'Stag.', mEp: 'Episodi', mH: 'Ore', genreMap: 'La tua mappa dei generi', platforms: 'Piattaforme', fromWhere: 'Da dove vengono', andMore: 'E altri {p}',
+    tvmazeLong: 'Episodi e ore da TVmaze. Per le serie delle reti USA conta 60 min a episodio con la pubblicità, quindi le ore sono un po’ gonfiate.',
+    language: 'Lingua', yourData: 'I tuoi dati', readOn: 'letto il {d}', bundled: 'copia inclusa nell’app', update: 'Aggiorna Excel', forget: 'Dimentica i dati',
+    warnings: '{a} nell’Excel', noWarn: 'Nessun avviso: l’Excel rispetta le regole dei dati.', onlyApp: 'Si traduce solo l’app: titoli, categorie e note restano come nel tuo Excel.',
+    nExplore: 'Esplora', nLibrary: 'Libreria', nPile: 'Da vedere', nNumbers: 'Numeri',
+  },
+  fr: {
+    tFav: 'Favorites', fav: 'Favorite', tAband: 'Abandonnées', ABANDONED: 'ABANDONNÉE', abandAt: 'Abandonnée à la S{n}', sAband: 'abandonnées', without: 'sans {x}', tapHelp: 'Touchez une fois pour inclure, deux fois pour exclure', byHours: ', les plus rapides à finir d’abord', hLeftCard: 'pour vous mettre à jour', hEst: 'Estimation : vos heures par saison × saisons restantes', hLeftT: 'il vous reste', hDays: '≈ {n} jours', hEstShort: 'estimation',
+    look: 'Apparence', auto: 'Auto', light: 'Clair', dark: 'Sombre', preview: 'APERÇU', langNote: 'Seule l’app change. Les titres, catégories et notes de ton Excel restent tels quels.', watched: 'vues', toWatch: 'à voir', warnT: 'Alertes de l’Excel', wPlat: '{s} sans plateforme en Italie', wTerm: '{s} dont on ignore si elles sont finies', wTermSub: 'Colonne « ¿Terminada? » à « ? »', otherWarn: 'Autres alertes', version: 'Mis series · version 2 · consultation seule',
+    brand: 'MES SÉRIES', w1: 'Ta cinémathèque,', w2: 'dans la poche.', wtxt: 'Charge ton Excel «Mis series» pour commencer. Les données restent uniquement sur cet appareil.',
+    loadExcel: 'Charger l’Excel', readErr: 'Impossible de lire l’Excel : {e}', search: 'Rechercher', settings: 'Réglages',
+    cont: 'REPRENDS', nextS: 'Il te manque la S{n}', leftS: 'Il te manque {n} saisons', most: 'Ce qu’il te reste le plus', byGenre: 'Explore par genre',
+    world: 'Tour du monde', worldSub: 'Séries vues par pays d’origine', pile: '{n} dans la pile', tonightQ: 'Que regardes-tu ce soir ?',
+    library: 'Bibliothèque', filters: 'Filtres', searchAmong: 'Cherche parmi {n} séries', tFaltan: 'À rattraper', tAldia: 'À jour', tCompleta: 'Terminées', tAll: 'Toutes', tConfirm: 'À confirmer',
+    rmFilters: 'Retirer les filtres', mostFirst: ', les plus en retard d’abord', noMatch: 'Aucune série avec ces filtres.',
+    filter: 'Filtrer', clear: 'Effacer', GENRE: 'GENRE', PLATFORM: 'PLATEFORME', COUNTRY: 'PAYS D’ORIGINE', moreC: '+{n} pays', less: 'Voir moins', seeRes: 'Voir {r}',
+    unconf: 'Non confirmée', notFound: 'Série introuvable.', back: 'Retour', TOWATCH: 'À VOIR', ENDED: 'TERMINÉE', ONAIR: 'EN COURS', AIRUNK: 'DIFFUSION À CONFIRMER',
+    seasonsH: 'Saisons', toWatchS: '{s} à voir', left1: 'Il t’en manque 1', leftN: 'Il t’en manque {n}', toConfirm: 'À confirmer', eCompleta: 'Terminée', eAldia: 'À jour',
+    episodes: 'épisodes', hours: 'heures', origin: 'origine', NOTE: 'NOTE', verified: 'Vérifié', PRIORITY: 'PRIORITÉ', moreGP: 'Plus de {g} · {p}', moreG: 'Plus de {g}',
+    tvmaze: 'Épisodes et heures : TVmaze.', inExcel: 'Dans ton Excel : {h}, ligne {f}.',
+    pileH: 'La pile', pileEmpty: 'Ta liste «À voir» est vide.', pileSub: '{s} à voir · {t}', TONIGHT: 'QUE REGARDER CE SOIR ?', noShort: 'Aucune série courte dans la pile.', another: 'Une autre', shortOnly: 'Courtes seulement',
+    numbers: 'Chiffres', EQUALS: 'ÇA FAIT', days: 'jours de séries sans arrêt.', pct: 'de tes saisons<br>sont déjà vues', seenN: '{n} vues', leftN2: '{n} à rattraper',
+    STATE: 'ÉTAT DE TES {n} SÉRIES', sCompleta: 'terminées', sAldia: 'à jour', sFaltan: 'à rattraper', andConfirm: 'Et {s} à confirmer.', measure: 'Mesurer par',
+    mSeries: 'Séries', mTemp: 'Saisons', mEp: 'Épisodes', mH: 'Heures', genreMap: 'Ta carte des genres', platforms: 'Plateformes', fromWhere: 'D’où elles viennent', andMore: 'Et {p} de plus',
+    tvmazeLong: 'Épisodes et heures de TVmaze. Pour les séries des chaînes américaines, il compte 60 min par épisode avec la pub : les heures sont un peu gonflées.',
+    language: 'Langue', yourData: 'Tes données', readOn: 'lu le {d}', bundled: 'copie incluse dans l’app', update: 'Mettre à jour l’Excel', forget: 'Oublier les données',
+    warnings: '{a} dans l’Excel', noWarn: 'Aucun avertissement : l’Excel respecte les règles.', onlyApp: 'Seule l’app est traduite : titres, catégories et notes restent comme dans ton Excel.',
+    nExplore: 'Explorer', nLibrary: 'Bibliothèque', nPile: 'À voir', nNumbers: 'Chiffres',
+  },
+};
+
+const CLAVE = 'misSeries.idioma';
+function inicial() {
+  try { const g = localStorage.getItem(CLAVE); if (g && T[g]) return g; } catch { /* sin almacenamiento */ }
+  const nav = (navigator.languages || [navigator.language || 'es']).map((l) => l.slice(0, 2).toLowerCase());
+  return nav.find((l) => T[l]) || 'es';
+}
+export let lang = inicial();
+export function setLang(l) {
+  if (!T[l]) return;
+  lang = l;
+  try { localStorage.setItem(CLAVE, l); } catch { /* sin almacenamiento */ }
+  document.documentElement.lang = l;
+}
+document.documentElement.lang = lang;
+
+/** Texto traducido con sustituciones {x}. Si falta en el idioma, cae al español. */
+export function t(k, vars = {}) {
+  const s = T[lang][k] ?? T.es[k] ?? k;
+  return s.replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+}
+
+// Números: separadores según idioma; miles agrupados también con 4 cifras (4.232), como en el diseño.
+const SEP = { es: ['.', ','], it: ['.', ','], tr: ['.', ','], fr: [' ', ','], en: [',', '.'] };
+export function fmt(n) {
+  if (n == null) return '—';
+  const [mil, dec] = SEP[lang];
+  const [i, d] = String(Math.round(n * 10) / 10).split('.');
+  return i.replace(/\B(?=(\d{3})+(?!\d))/g, mil) + (d ? dec + d : '');
+}
+/** «211 series», «1 temporada»… */
+export const p = (n, palabra) => `${fmt(n)} ${W[lang][palabra][n === 1 ? 0 : 1]}`;
+
+export const genero = (g) => GENERO_TXT[lang][g] || g;
+let dn = null, dnLang = null;
+export function pais(nombre) {
+  const iso = ISO[nombre];
+  if (!iso || lang === 'es') return nombre;
+  try {
+    if (dnLang !== lang) { dn = new Intl.DisplayNames([lang], { type: 'region' }); dnLang = lang; }
+    return dn.of(iso) || nombre;
+  } catch { return nombre; }
+}
+/** Código corto para las tarjetas de país. */
+export function codigoPais(nombre) {
+  const iso = ISO[nombre];
+  if (!iso) return nombre ? nombre.slice(0, 3).toUpperCase() : '—';
+  if (iso === 'US') return lang === 'es' ? 'EEUU' : lang === 'fr' ? 'USA' : lang === 'it' ? 'USA' : lang === 'tr' ? 'ABD' : 'US';
+  if (iso === 'GB') return 'UK';
+  return iso;
+}
+export const fecha = (iso) => new Date(iso).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
