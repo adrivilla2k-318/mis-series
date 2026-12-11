@@ -37,6 +37,7 @@ export const COLUMNAS_VISTAS = {
   pais: ['pais de origen', 'pais'],
   favorita: ['favorita', 'favorito', 'favorite'], // v2, opcional (Sí/No)
   abandonada: ['abandonada', 'abandonado', 'dropped'], // v2, opcional (Sí/No)
+  tmdb: ['tmdb', 'tmdb id', 'id tmdb'], // v2, opcional: fuerza la serie de TMDB si la coincidencia automática falla
 };
 export const OBLIGATORIAS_VISTAS = ['serie', 'vistas', 'total'];
 
@@ -50,6 +51,7 @@ export const COLUMNAS_POR_VER = {
   pais: ['pais de origen', 'pais'],
   genero: ['genero'], // hoy no existe en Por ver; si se añade, se lee
   favorita: ['favorita', 'favorito', 'favorite'], // v2, opcional (Sí/No)
+  tmdb: ['tmdb', 'tmdb id', 'id tmdb'],
 };
 export const OBLIGATORIAS_POR_VER = ['serie'];
 

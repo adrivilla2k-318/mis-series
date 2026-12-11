@@ -1,8 +1,9 @@
 // UI «Cinemateca» (diseño v2 aprobado). Solo presenta: los datos y cálculos vienen de src/core.
 import {
   cargarInicial, importarArchivo, borrarLocal, filtrar, facetas, calcularStats, buscarPorId, norm,
+  aplicarTmdb, actualizarTmdb, necesitaActualizar, leerCache, guardarCache,
 } from '../core/index.js';
-import { IDIOMAS, lang, setLang, t, fmt, p, genero, pais, codigoPais, fecha } from './i18n.js';
+import { IDIOMAS, lang, setLang, t, fmt, p, genero, pais, codigoPais, fecha, fechaCorta, ISO } from './i18n.js';
 
 // ---------- utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,6 +15,11 @@ const G = {
   'Thriller': ['#FF5A36', '#0A0A0C'], 'Drama': ['#F4C430', '#0A0A0C'], 'Ciencia ficción': ['#3D6BFF', '#FFFFFF'],
   'Comedia': ['#FF8FC8', '#0A0A0C'], 'Crimen / Policíaca': ['#19C3A6', '#0A0A0C'], 'Superhéroes': ['#C6F432', '#0A0A0C'],
   'Fantasía': ['#9B6BFF', '#0A0A0C'], 'Acción': ['#FF9A1F', '#0A0A0C'], 'Otros': ['#B9B3A8', '#0A0A0C'],
+  // Géneros de TMDB (fase 2): misma paleta, los parecidos comparten color.
+  'Mystery': ['#FF5A36', '#0A0A0C'], 'Sci-Fi & Fantasy': ['#3D6BFF', '#FFFFFF'], 'Crime': ['#19C3A6', '#0A0A0C'],
+  'Action & Adventure': ['#FF9A1F', '#0A0A0C'], 'Animation': ['#C6F432', '#0A0A0C'], 'War & Politics': ['#9B6BFF', '#0A0A0C'],
+  'Documentary': ['#B9B3A8', '#0A0A0C'], 'Family': ['#FFB27A', '#0A0A0C'], 'Kids': ['#FFB27A', '#0A0A0C'], 'Reality': ['#B9B3A8', '#0A0A0C'],
+  'News': ['#B9B3A8', '#0A0A0C'], 'Soap': ['#FF8FC8', '#0A0A0C'], 'Talk': ['#B9B3A8', '#0A0A0C'], 'Western': ['#D9A066', '#0A0A0C'],
 };
 const LCOL = { es: ['#FF5A36', '#0A0A0C'], en: ['#3D6BFF', '#FFFFFF'], tr: ['#19C3A6', '#0A0A0C'], it: ['#F4C430', '#0A0A0C'], fr: ['#FF8FC8', '#0A0A0C'] };
 // Por ver no tiene Género: el color sale de la Categoría (solo es color, no se guarda como dato).
@@ -47,7 +53,31 @@ function aplicaTema() {
 aplicaTema();
 
 // ---------- estado
-let datos = null, origen = null, stats = null;
+// datosExcel: tal cual salen del Excel (lo que se guarda). datos: Excel + TMDB (lo que se muestra).
+let datosExcel = null, datos = null, origen = null, stats = null;
+let cacheT = leerCache();
+const sync = { activo: false, hechas: 0, total: 0, error: '' };
+function recalcular() {
+  datos = datosExcel ? aplicarTmdb(datosExcel, cacheT) : null;
+  stats = datos ? calcularStats(datos) : null;
+}
+function pintarSync() {
+  let el = $('#sync');
+  if (!sync.activo) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'sync'; el.className = 'sync'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.innerHTML = `<span>${esc(t('syncing'))}</span><b>${fmt(sync.hechas)}/${fmt(sync.total)}</b><i style="width:${sync.total ? (sync.hechas / sync.total * 100).toFixed(1) : 0}%"></i>`;
+}
+async function sincronizar(forzar = false) {
+  if (!datosExcel || sync.activo || !cacheT.activo) return;
+  sync.activo = true; sync.error = ''; sync.hechas = 0; sync.total = 0; pintarSync();
+  try {
+    const r = await actualizarTmdb(datosExcel, { forzar, pais: cacheT.pais, iso: (x) => ISO[x], alProgreso: (h, n) => { sync.hechas = h; sync.total = n; pintarSync(); } });
+    cacheT = r.cache;
+    if (r.errores) sync.error = t('syncErr', { n: fmt(r.errores) });
+  } catch (e) { sync.error = t('syncErr', { n: '—' }); }
+  sync.activo = false; pintarSync();
+  enSitio(recalcular);
+}
 const VACIO = () => ({ generos: [], plataformas: [], paises: [] });
 const ui = { tab: 'faltan', q: '', sel: VACIO(), excl: VACIO(), fav: false, metrica: 0, pick: 0, cortas: false, todosPaises: false };
 // «≈ 4,5 h»: un decimal por debajo de 10 h, sin decimales por encima (pautas de Diseño v2).
@@ -102,6 +132,13 @@ function vistaExplorar() {
         <span class="hfoot"><span class="hsegs">${barras}</span><b>${esc(hero.teFaltan === 1 ? t('nextS', { n: hero.vistas + 1 }) : t('leftS', { n: hero.teFaltan }))}</b></span></a></section>`;
   }
   const shelf = stats.masPendientes.map((x, i) => poster(buscarPorId(datos, x.id), i, 'shelf')).join('');
+  const estrenos = [...datos.vistas.filter((s) => !s.abandonada), ...datos.porVer].filter((s) => s.proximo)
+    .sort((a, b) => a.proximo.fecha.localeCompare(b.proximo.fecha) || a.serie.localeCompare(b.serie)).slice(0, 12);
+  const estrenosHtml = estrenos.length ? `<section><div class="h2row pad"><h2>${t('upcoming')}</h2></div><div class="hscroll">${estrenos.map((s, i) => {
+    const [bg, fg] = colorDe(s);
+    return `<a class="poster s up" href="#serie-${enc(s.id)}" style="--pbg:${bg};--pfg:${fg}">${circ(i, 110)}<span class="plat">${esc(platTxt(s.plataforma).toUpperCase())}</span>
+      <span class="pname" style="font-size:${ajusta(s.serie, 16, 92)}px">${esc(s.serie)}</span><span class="pfoot"><b class="when">${esc(fechaCorta(s.proximo.fecha))}</b><small>${esc(s.proximo.e === 1 ? t('sN', { n: s.proximo.t }) : t('sEp', { t: s.proximo.t, e: s.proximo.e }))}</small></span></a>`;
+  }).join('')}</div></section>` : '';
   const generos = stats.porGenero.filter((g) => g.series > 0).sort((a, b) => b.series - a.series)
     .map((g) => { const c = G[g.valor] || G.Otros; return `<a class="gtile" href="#biblioteca" data-genero="${esc(g.valor)}" style="--pbg:${c[0]};--pfg:${c[1]}"><span>${esc(genero(g.valor))}</span><b>${fmt(g.series)}</b></a>`; }).join('');
   const paises = stats.porPais.filter((x) => x.series > 0)
@@ -110,6 +147,7 @@ function vistaExplorar() {
   return `<header class="top"><span class="brand">${t('brand')}</span><span class="row gap8"><a class="iconbtn" href="#biblioteca" data-focus-search aria-label="${t('search')}">${ICON.search}</a><a class="iconbtn" href="#ajustes" aria-label="${t('settings')}">${ICON.gear}</a></span></header>
     <h1 class="mega">${p(R.horasVistas, 'hora')}.<br><span class="mute">${p(R.seriesVistas, 'serie')}.</span><br><span class="mute2">${p(stats.paisesDistintos, 'pais')}.</span></h1>
     ${heroHtml}
+    ${estrenosHtml}
     ${shelf ? `<section><div class="h2row pad"><h2>${t('most')}</h2><a class="mute" href="#biblioteca" data-tab="faltan">${fmt(R.conPendientes)}</a></div><div class="hscroll">${shelf}</div></section>` : ''}
     <section class="pad"><h2>${t('byGenre')}</h2><div class="grid2">${generos}</div></section>
     <section><h2 class="pad">${t('world')}</h2><p class="sub pad">${t('worldSub')}</p><div class="hscroll">${paises}</div></section>
@@ -195,20 +233,33 @@ function vistaFicha(id) {
   const titulo = mismoPais.length >= 3 ? t('moreGP', { g, p: pais(s.pais) }) : t('moreG', { g });
   const colorEstado = s.abandonada ? 'var(--mute)' : s.estado?.codigo === 'faltan' ? 'var(--accent)' : 'inherit';
   const horasCard = s.estado?.codigo === 'faltan' && s.horasFaltan > 0
-    ? `<section class="hcard"><div><b>${fmtH(s.horasFaltan)}</b><span>${esc(t('hLeftCard'))}</span></div><small>${esc(t('hEst'))}</small></section>` : '';
+    ? `<section class="hcard"><div><b>${fmtH(s.horasFaltan)}</b><span>${esc(t('hLeftCard'))}</span></div><small>${esc(s.horasFuente === 'tmdb' ? t('hTmdb', { e: fmt(s.episodiosFaltan), m: fmt(s.tmdb.duracion) }) : t('hEst'))}</small></section>` : '';
+  const tm = s.tmdb && !s.tmdb.sin ? s.tmdb : null;
+  const prox = s.proximo ? `<section class="card next"><span class="eyebrow">${esc(s.proximo.nueva && s.proximo.e === 1 ? t('NEWSEASON', { n: s.proximo.t }) : t('NEXTEP', { t: s.proximo.t, e: s.proximo.e }))}</span><b>${esc(fechaCorta(s.proximo.fecha))}</b></section>` : '';
+  const dondeVer = tm ? `<section class="card where"><span class="eyebrow">${esc(t('WHERE', { p: pais(Object.keys(ISO).find((k) => ISO[k] === cacheT.pais) || cacheT.pais).toUpperCase() }))}</span>
+      ${tm.proveedores.length ? `<div class="wrap">${tm.proveedores.map((x) => `<span class="pchip">${esc(x)}</span>`).join('')}</div>` : `<p class="sub">${esc(t('noStream'))}</p>`}
+      <small>${esc(t('jw'))}</small></section>` : '';
+  const gensTmdb = s.generos?.length > 1 ? `<div class="gchips">${s.generos.map((x) => { const c = G[x] || G.Otros; return `<span style="--cbg:${c[0]};--cfg:${c[1]}">${esc(genero(x))}</span>`; }).join('')}</div>` : '';
+  const notasTmdb = [
+    s.totalExcel != null ? t('totDiff', { x: p(s.totalExcel, 'temporada'), y: s.total }) : '',
+    s.plataformaExcel && s.plataformaExcel !== s.plataforma ? t('platDiff', { x: platTxt(s.plataformaExcel), y: s.plataforma }) : '',
+    tm?.aprox ? t('aprox', { n: tm.nombre, a: (tm.inicio || '').slice(0, 4) }) : '',
+  ].filter(Boolean);
   return `<header class="fhead${s.abandonada ? ' aband' : ''}" style="--pbg:${bg};--pfg:${fg}"><i class="blob" style="width:420px;height:420px;right:-190px;top:-120px"></i><i class="ring big"></i>
       <div class="row"><button class="back" data-back aria-label="${t('back')}">${ICON.back}</button><span class="plat grow">${esc(etiquetaG)}</span>${s.favorita ? `<span class="favbtn" role="img" aria-label="${t('fav')}">${ICON.heart}</span>` : ''}</div>
       <div class="fbot"><div class="plat">${esc(platTxt(s.plataforma).toUpperCase())} · ${esc(pais(s.pais || '—').toUpperCase())} · ${esc(estadoTxt)}</div>
       <h1 style="font-size:${tam}px">${esc(s.original)}</h1>
       ${s.alternativo ? `<div class="alt">${esc(s.alternativo)}</div>` : ''}<div class="fcat">${esc(s.categoria)}</div></div></header>
     <div class="pad fbody">
+      ${gensTmdb}${prox}
       ${total ? `<section><div class="h2row"><h2>${t('seasonsH')}</h2><b style="color:${colorEstado}">${esc(estadoLinea)}</b></div><div class="tgrid">${temps}</div></section>` : ''}
-      ${horasCard}
+      ${horasCard}${dondeVer}
       ${s.lista === 'vista' ? `<section class="grid3"><div class="card"><b>${fmt(s.episodios)}</b><small>${t('episodes')}</small></div><div class="card"><b>${fmt(s.horas)}</b><small>${t('hours')}</small></div><div class="card"><b>${esc(codigoPais(s.pais))}</b><small>${t('origin')}</small></div></section>` : ''}
       ${s.notas ? `<section class="card note"><div class="row"><span class="eyebrow">${t('NOTE')}</span>${verificado ? `<span class="badge">${t('verified')}</span>` : ''}</div><p>${esc(s.notas)}</p></section>` : ''}
       ${s.prioridad ? `<section class="card note"><span class="eyebrow">${t('PRIORITY')}</span><p>${esc(s.prioridad)}</p></section>` : ''}
       ${lista.length ? `<section><h2>${esc(titulo)}</h2><div class="hscroll flush">${lista.map((x, i) => poster(x, i, 's')).join('')}</div></section>` : ''}
-      <p class="foot">${s.lista === 'vista' ? t('tvmaze') + ' ' : ''}${esc(t('inExcel', { h: s.origen.hoja, f: s.origen.fila }))}</p>
+      ${notasTmdb.length ? `<section class="card note tmdbn"><span class="eyebrow">TMDB</span>${notasTmdb.map((x) => `<p>${esc(x)}</p>`).join('')}</section>` : ''}
+      <p class="foot">${s.lista === 'vista' ? t('tvmaze') + ' ' : ''}${tm ? `${esc(t('fromTmdb'))} <a href="https://www.themoviedb.org/tv/${tm.id}" target="_blank" rel="noopener">${esc(t('seeTmdb'))}</a>. ` : s.tmdb?.sin ? esc(t('noTmdb')) + ' ' : ''}${esc(t('inExcel', { h: s.origen.hoja, f: s.origen.fila }))}</p>
     </div>`;
 }
 
@@ -254,7 +305,7 @@ function vistaNumeros() {
     ${R.pctTemporadasVistas != null ? `<section class="bigcard" style="background:#F4C430;color:#0A0A0C"><div class="row end"><div class="giant2">${R.pctTemporadasVistas}%</div><div class="right">${t('pct')}</div></div>
       ${cuadros ? `<div class="squares" aria-hidden="true">${cuadros}</div>` : ''}<div class="row small"><span>${t('seenN', { n: fmt(R.temporadasVistas) })}</span><span>${t('leftN2', { n: fmt(R.temporadasPendientes) })}</span></div></section>` : ''}
     ${R.horasFaltan > 0 ? `<section class="bigcard coral"><div class="giant2">${fmtH(R.horasFaltan)}</div><div class="h3">${esc(t('hLeftT'))}</div>
-      <div class="row small"><span>${esc(t('hDays', { n: fmt(Math.round(R.horasFaltan / 24)) }))}</span><span>${esc(t('hEstShort'))}</span></div></section>` : ''}
+      <div class="row small"><span>${esc(t('hDays', { n: fmt(Math.round(R.horasFaltan / 24)) }))}</span><span>${esc(datos.tmdbInfo?.conTmdb ? t('hTmdbShort') : t('hEstShort'))}</span></div></section>` : ''}
     <section class="bigcard card2"><div class="eyebrow">${t('STATE', { n: fmt(R.seriesVistas) })}</div>
       <div class="${R.abandonadas ? 'grid2 g2x2' : 'grid3'}"><a href="#biblioteca" data-tab="completa"><b class="n44">${fmt(R.completas)}</b><small>${t('sCompleta')}</small></a><a href="#biblioteca" data-tab="aldia"><b class="n44">${fmt(R.alDia)}</b><small>${t('sAldia')}</small></a><a href="#biblioteca" data-tab="faltan"><b class="n44 acc">${fmt(R.conPendientes)}</b><small>${t('sFaltan')}</small></a>${R.abandonadas ? `<a href="#biblioteca" data-tab="abandonada"><b class="n44 quiet">${fmt(R.abandonadas)}</b><small>${t('sAband')}</small></a>` : ''}</div>
       ${R.porConfirmar ? `<p class="sub">${esc(t('andConfirm', { s: p(R.porConfirmar, 'serie') }))}</p>` : ''}</section>
@@ -264,7 +315,7 @@ function vistaNumeros() {
     <section class="pad"><h2>${t('fromWhere')}</h2>${barras}
       ${paises.length > 8 ? `<button class="link" data-paises>${ui.todosPaises ? t('less') : esc(t('andMore', { p: p(paises.length - 8, 'pais') }))}</button>` : ''}</section>
     ${top ? `<section class="bigcard" style="background:#FF5A36;color:#0A0A0C"><h2>${t('most')}</h2>${top}</section>` : ''}
-    <p class="foot pad">${t('tvmazeLong')}</p>`;
+    <p class="foot pad">${t('tvmazeLong')}${datos.tmdbInfo?.conTmdb ? ' ' + esc(t('tmdbStats')) : ''}</p>`;
 }
 
 function vistaAjustes() {
@@ -298,8 +349,29 @@ function vistaAjustes() {
       <span class="plat">${t('preview')}</span><b>${R ? `${p(R.horasVistas, 'hora')}.<br>${p(stats.paisesDistintos, 'pais')}.` : `${esc(t('w1'))}<br>${esc(t('w2'))}`}</b></section>
     <section class="pad"><h2 style="margin-bottom:4px">${t('language')}</h2><p class="sub" style="margin-bottom:12px">${t('langNote')}</p><div class="langs">${filasIdioma}</div></section>
     <section class="pad"><h2>${t('look')}</h2><div class="grid3" role="group" aria-label="${t('look')}">${temas}</div></section>
-    ${datos ? `<section class="pad"><h2>${t('yourData')}</h2>${datosHtml}</section>${avisosHtml}` : ''}
-    <section class="pad"><div class="tvm"><div class="eyebrow">TVMAZE</div><p>${t('tvmazeLong')}</p></div><p class="foot">${t('version')}</p></section>`;
+    ${datos ? `<section class="pad"><h2>${t('yourData')}</h2>${datosHtml}</section>${vistaTmdb()}${avisosHtml}` : ''}
+    <section class="pad"><div class="tvm"><div class="eyebrow">TVMAZE</div><p>${t('tvmazeLong')}</p></div>
+      <div class="tvm"><div class="eyebrow">TMDB · JUSTWATCH</div><p>${esc(t('tmdbAbout'))}</p><p lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
+      <p class="foot">${t('version')}</p></section>`;
+}
+
+const PAISES_TMDB = ['IT', 'ES', 'FR', 'DE', 'GB', 'US', 'TR', 'MX', 'AR', 'CO', 'CL', 'BR', 'PT', 'NL', 'BE', 'CH', 'AT', 'IE', 'CA', 'AU'];
+function vistaTmdb() {
+  const info = datos.tmdbInfo;
+  const dn = (() => { try { return new Intl.DisplayNames([lang], { type: 'region' }); } catch { return null; } })();
+  const opciones = PAISES_TMDB.map((c) => [c, dn?.of(c) || c]).sort((a, b) => a[1].localeCompare(b[1], lang))
+    .map(([c, n]) => `<option value="${c}"${c === cacheT.pais ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const estado = !cacheT.activo ? t('tmdbOff')
+    : sync.activo ? `${t('syncing')} ${fmt(sync.hechas)}/${fmt(sync.total)}`
+      : info ? t('tmdbState', { n: fmt(info.conTmdb), t: fmt(info.total) }) + (cacheT.actualizado ? ' · ' + t('tmdbWhen', { d: fecha(cacheT.actualizado) }) : '') : t('tmdbNever');
+  return `<section class="pad"><h2>${t('tmdbH')}</h2><div class="dcard">
+    <div class="row"><span class="grow"><b>${esc(t('tmdbAuto'))}</b><small>${esc(estado)}</small></span>
+      <button class="switch${cacheT.activo ? ' on' : ''}" data-tmdb-on role="switch" aria-checked="${cacheT.activo}" aria-label="${esc(t('tmdbAuto'))}"><i></i></button></div>
+    ${cacheT.activo ? `<label class="selrow"><span>${esc(t('tmdbCountry'))}</span><select data-tmdb-pais>${opciones}</select></label>
+      <button class="btn primary sm" data-tmdb-sync ${sync.activo ? 'disabled' : ''}>${esc(t('tmdbNow'))}</button>
+      ${info && info.sinCoincidencia ? `<p class="hint">${esc(t('tmdbMiss', { s: p(info.sinCoincidencia, 'serie') }))}</p>` : ''}
+      ${sync.error ? `<p class="hint">${esc(sync.error)}</p>` : ''}` : ''}
+    <p class="sub">${esc(t('tmdbWhat'))}</p></div></section>`;
 }
 
 // ---------- iconos (trazo)
@@ -350,14 +422,17 @@ async function cargarArchivo(input) {
   const file = input.files[0];
   if (!file) return;
   try {
-    datos = await importarArchivo(file); origen = 'local'; stats = calcularStats(datos);
-    location.hash = 'explorar'; render();
+    datosExcel = await importarArchivo(file); origen = 'local'; recalcular();
+    location.hash = 'explorar'; render(); sincronizar();
   } catch (e) {
     const el = $('#err'); if (el) el.textContent = t('readErr', { e: e.message });
   }
   input.value = '';
 }
-document.addEventListener('change', (e) => { if (e.target.matches('[data-file]')) cargarArchivo(e.target); });
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-file]')) cargarArchivo(e.target);
+  if (e.target.matches('[data-tmdb-pais]')) { cacheT.pais = e.target.value; guardarCache(cacheT); sincronizar(); render(); }
+});
 document.addEventListener('input', (e) => { if (e.target.id === 'q') { ui.q = e.target.value; pintarGrid(); } });
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('button, a');
@@ -383,8 +458,10 @@ document.addEventListener('click', async (e) => {
   else if (d.cortas !== undefined) enSitio(() => { ui.cortas = !ui.cortas; ui.pick = 0; });
   else if (d.lang) enSitio(() => setLang(d.lang));
   else if (d.tema) enSitio(() => { tema = d.tema; try { localStorage.setItem(CLAVE_TEMA, tema); } catch { /* sin almacenamiento */ } aplicaTema(); });
+  else if (d.tmdbOn !== undefined) { cacheT.activo = !cacheT.activo; guardarCache(cacheT); enSitio(recalcular); if (cacheT.activo) sincronizar(); }
+  else if (d.tmdbSync !== undefined) sincronizar(true);
   else if (d.olvidar !== undefined) {
-    borrarLocal(); ({ datos, origen } = await cargarInicial()); stats = datos ? calcularStats(datos) : null;
+    borrarLocal(); ({ datos: datosExcel, origen } = await cargarInicial()); recalcular();
     location.hash = 'explorar'; render();
   }
 });
@@ -393,6 +470,7 @@ addEventListener('scroll', () => { const r = ruta(); if (!r.startsWith('serie-')
 addEventListener('hashchange', render);
 
 // ---------- arranque
-({ datos, origen } = await cargarInicial());
-stats = datos ? calcularStats(datos) : null;
+({ datos: datosExcel, origen } = await cargarInicial());
+recalcular();
 render();
+if (datosExcel && navigator.onLine !== false && necesitaActualizar(datosExcel, cacheT)) sincronizar();

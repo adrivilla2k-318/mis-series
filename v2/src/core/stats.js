@@ -64,8 +64,10 @@ export function calcularStats(datos, opc = {}) {
 
   const extraPlat = [...new Set([...vistas, ...porVer].map((s) => s.plataforma))].filter((p) => !PLATAFORMAS.includes(p) && p !== PLATAFORMA_DESCONOCIDA);
   const porPlataforma = grupo(vistas, porVer, (s) => s.plataforma, [...PLATAFORMAS, ...extraPlat, PLATAFORMA_DESCONOCIDA]);
-  const extraGen = [...new Set(vistas.map((s) => s.genero))].filter((g) => g && !GENEROS.includes(g));
-  const porGenero = grupo(vistas, porVer, (s) => s.genero, [...GENEROS, ...extraGen]);
+  // Con TMDB activo el catálogo son los 16 géneros de TMDB; sin él, los 9 del Excel.
+  const catGen = datos.generosOrden || GENEROS;
+  const extraGen = [...new Set(vistas.map((s) => s.genero))].filter((g) => g && !catGen.includes(g));
+  const porGenero = grupo(vistas, porVer, (s) => s.genero, [...catGen, ...extraGen]);
   const porPais = grupo(vistas, porVer, (s) => s.pais, null);
 
   // Top N con más temporadas pendientes; empates en el orden de la hoja (igual que el Excel).

@@ -78,7 +78,7 @@ export function facetas(datos, f = {}) {
   const base = todas(datos);
   const dims = {
     plataformas: { clave: (s) => s.plataforma, orden: [...PLATAFORMAS, PLATAFORMA_DESCONOCIDA] },
-    generos: { clave: (s) => s.genero, orden: GENEROS },
+    generos: { clave: (s) => s.genero, orden: datos.generosOrden || GENEROS },
     paises: { clave: (s) => s.pais, orden: null },
     estados: { clave: codigoEstado, orden: ['completa', 'aldia', 'faltan', 'abandonada', 'confirmar', 'porver'] },
   };

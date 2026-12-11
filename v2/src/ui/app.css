@@ -178,3 +178,19 @@ body[data-view=ajustes] #main{padding-bottom:40px}
 .hcard b{font:800 30px/1 var(--disp)}.hcard span{font-size:15px;margin-left:8px}.hcard small{display:block;font-size:12px;color:var(--mute);margin-top:6px}
 .bigcard.coral{background:#FF5A36;color:#0A0A0C}.bigcard.coral .h3{font-size:20px;font-weight:700;margin-top:6px}
 .g2x2{gap:16px;margin-top:14px}.n44.quiet{color:var(--mute)}
+/* ---- v2.1 · TMDB */
+.sync{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:60;display:flex;gap:10px;align-items:center;background:var(--inv);color:var(--invt);border-radius:22px;padding:10px 16px;font-size:14px;font-weight:600;overflow:hidden;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.sync i{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);transition:width .2s}
+.gchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.gchips span{background:var(--cbg);color:var(--cfg);font-size:13px;font-weight:700;padding:6px 12px;border-radius:14px}
+.card.next{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-left:5px solid var(--accent)}.card.next .eyebrow{margin:0}.card.next b{font:800 22px/1 var(--disp)}
+.card.where{display:flex;flex-direction:column;gap:10px;margin:16px 0}.card.where .eyebrow{margin:0}.card.where .wrap{display:flex;flex-wrap:wrap;gap:8px}.card.where small{margin:0}
+.pchip{border:1.5px solid var(--bord);border-radius:14px;padding:6px 12px;font-size:14px;font-weight:700}
+.tmdbn p{margin:6px 0 0;font-size:14px;line-height:1.4}
+.foot a{color:inherit;text-decoration:underline}
+.poster.up .when{font:800 17px/1.05 var(--disp);display:block}
+.switch{flex:none;width:56px;height:32px;border-radius:16px;border:none;background:var(--bord);position:relative;cursor:pointer}.switch i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:var(--accent)}.switch.on i{left:27px}
+.selrow{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;font-weight:600}
+.selrow select{font:inherit;font-weight:600;height:44px;border-radius:12px;border:1px solid var(--bord);background:var(--card);color:inherit;padding:0 10px;max-width:60%}
+.dcard .sub{margin:0;font-size:13px}
+.tvm+.tvm{margin-top:12px}

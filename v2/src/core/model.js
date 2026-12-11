@@ -129,7 +129,7 @@ export function construirDatos(libro, opciones = {}) {
       terminada, terminadaTexto: terminadaTxt,
       episodios: num(g('episodios')), horas: horasNum,
       horasFaltan, horasFaltanEstimadas: horasFaltan > 0,
-      favorita: siNo(g('favorita')), abandonada,
+      favorita: siNo(g('favorita')), abandonada, tmdbId: num(g('tmdb')),
       temporadas: total, prioridad: '',
       origen: { hoja: hV.name, fila },
     };
@@ -162,7 +162,7 @@ export function construirDatos(libro, opciones = {}) {
         temporadas, prioridad: txt(g('prioridad')),
         vistas: null, total: temporadas, teFaltan: null, estado: null, terminada: null, terminadaTexto: '',
         episodios: null, horas: null, horasFaltan: null, horasFaltanEstimadas: false,
-        favorita: siNo(g('favorita')), abandonada: false,
+        favorita: siNo(g('favorita')), abandonada: false, tmdbId: num(g('tmdb')),
         origen: { hoja: hP.name, fila },
       });
       if (plataforma !== PLATAFORMA_DESCONOCIDA && !PLATAFORMAS.includes(plataforma)) aviso('catalogo', `«${serie}»: plataforma «${plataforma}» fuera de la lista de Italia.`, ref);

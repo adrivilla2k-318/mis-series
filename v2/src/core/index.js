@@ -5,3 +5,4 @@ export { filtrar, facetas, buscarPorId, todas, codigoEstado } from './query.js';
 export { calcularStats, METRICAS } from './stats.js';
 export { PLATAFORMAS, GENEROS, ESTADOS, norm } from './schema.js';
 export { guardarLocal, leerLocal, borrarLocal, cargarInicial, importarArchivo } from './store.js';
+export { aplicarTmdb, actualizarTmdb, necesitaActualizar, leerCache, guardarCache, borrarCache, GENEROS_TMDB, ORDEN_GENEROS_TMDB } from './tmdb.js';
