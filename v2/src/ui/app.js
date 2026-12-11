@@ -2,6 +2,9 @@
 import {
   cargarInicial, importarArchivo, borrarLocal, filtrar, facetas, calcularStats, buscarPorId, norm,
   aplicarTmdb, actualizarTmdb, necesitaActualizar, leerCache, guardarCache,
+  buscarTmdb, fichaTmdb, imagenTmdb, compactar, plataformaDeProveedor, cargarExcel,
+  leerAnadidas, guardarAnadidas, nuevaAnadida, mezclarAnadidas, exportarExcel, valoresExcel,
+  guardarLocal, guardarExcelOriginal, leerExcelOriginal, datosVacios,
 } from '../core/index.js';
 import { IDIOMAS, lang, setLang, t, fmt, p, genero, pais, codigoPais, fecha, fechaCorta, ISO } from './i18n.js';
 
@@ -56,9 +59,16 @@ aplicaTema();
 // datosExcel: tal cual salen del Excel (lo que se guarda). datos: Excel + TMDB (lo que se muestra).
 let datosExcel = null, datos = null, origen = null, stats = null;
 let cacheT = leerCache();
+let anadidas = leerAnadidas();
+let datosBase = null; // Excel + series añadidas desde la app (sin TMDB)
 const sync = { activo: false, hechas: 0, total: 0, error: '' };
 function recalcular() {
-  datos = datosExcel ? aplicarTmdb(datosExcel, cacheT) : null;
+  if (datosExcel) {
+    const m = mezclarAnadidas(datosExcel, anadidas);
+    if (m.pendientes.length !== anadidas.length) { anadidas = m.pendientes; guardarAnadidas(anadidas); } // ya están en el Excel
+    datosBase = m.datos;
+  } else datosBase = null;
+  datos = datosBase ? aplicarTmdb(datosBase, cacheT) : null;
   stats = datos ? calcularStats(datos) : null;
 }
 function pintarSync() {
@@ -68,10 +78,10 @@ function pintarSync() {
   el.innerHTML = `<span>${esc(t('syncing'))}</span><b>${fmt(sync.hechas)}/${fmt(sync.total)}</b><i style="width:${sync.total ? (sync.hechas / sync.total * 100).toFixed(1) : 0}%"></i>`;
 }
 async function sincronizar(forzar = false) {
-  if (!datosExcel || sync.activo || !cacheT.activo) return;
+  if (!datosBase || sync.activo || !cacheT.activo) return;
   sync.activo = true; sync.error = ''; sync.hechas = 0; sync.total = 0; pintarSync();
   try {
-    const r = await actualizarTmdb(datosExcel, { forzar, pais: cacheT.pais, iso: (x) => ISO[x], alProgreso: (h, n) => { sync.hechas = h; sync.total = n; pintarSync(); } });
+    const r = await actualizarTmdb(datosBase, { forzar, pais: cacheT.pais, iso: (x) => ISO[x], alProgreso: (h, n) => { sync.hechas = h; sync.total = n; pintarSync(); } });
     cacheT = r.cache;
     if (r.errores) sync.error = t('syncErr', { n: fmt(r.errores) });
   } catch (e) { sync.error = t('syncErr', { n: '—' }); }
@@ -98,7 +108,7 @@ function poster(s, i, size = 'm', conHoras = false) {
       : s.abandonada ? `<span class="abtag">${t('ABANDONED')}</span>`
         : `<span class="segs">${segs}</span>${conHoras && s.horasFaltan > 0 ? `<small class="hleft">${fmtH(s.horasFaltan)}</small>` : ''}`);
   const fav = s.favorita ? `<span class="fav" aria-label="${t('fav')}">${ICON.heartS}</span>` : '';
-  return `<a class="poster ${size}${s.abandonada ? ' aband' : ''}" href="#serie-${enc(s.id)}" style="--pbg:${bg};--pfg:${fg}">${circ(i, size === 'shelf' ? 150 : 120)}${fav}
+  return `<a class="poster ${size}${s.abandonada ? ' aband' : ''}${s.anadida ? ' nuevo' : ''}" href="#serie-${enc(s.id)}" style="--pbg:${bg};--pfg:${fg}">${circ(i, size === 'shelf' ? 150 : 120)}${fav}
     <span class="plat">${esc(platTxt(s.plataforma).toUpperCase())}</span>
     <span class="pname" style="font-size:${ajusta(s.serie, size === 'shelf' ? 23 : 17, size === 'shelf' ? 108 : size === 's' ? 92 : 88)}px">${esc(s.serie)}</span><span class="pfoot">${pie}</span></a>`;
 }
@@ -111,12 +121,19 @@ function vistaBienvenida() {
     <h1>${esc(t('w1'))}<br><span class="mute">${esc(t('w2'))}</span></h1>
     <p>${esc(t('wtxt'))}</p>
     <label class="btn primary">${esc(t('loadExcel'))}<input type="file" accept=".xlsx" data-file hidden></label>
+    <button class="btn" data-empezar>${esc(t('start'))}</button>
+    <p class="sub">${esc(t('startHint'))}</p>
     <p class="hint" id="err"></p>
   </section>`;
 }
 
 function vistaExplorar() {
   const R = stats.resumen;
+  if (!datos.vistas.length && !datos.porVer.length) {
+    return `<header class="top"><span class="brand">${t('brand')}</span><a class="iconbtn" href="#ajustes" aria-label="${t('settings')}">${ICON.gear}</a></header>
+      <section class="pad welcome2"><h1 class="mega">${esc(t('firstAdd'))}</h1><p class="sub">${esc(t('firstAddSub'))}</p>
+      <a class="btn primary" href="#anadir">${ICON.plus}${esc(t('addSerie'))}</a></section>`;
+  }
   const faltan = datos.vistas.filter((s) => s.estado.codigo === 'faltan');
   // «Sigue con»: la serie a la que menos le falta; en empate, en la que llevas más temporadas.
   const hero = faltan.slice().sort((a, b) => a.teFaltan - b.teFaltan || b.vistas - a.vistas || a.origen.fila - b.origen.fila)[0];
@@ -173,7 +190,7 @@ function vistaBiblioteca() {
   const resumen = [...ui.sel.generos.map(genero), ...ui.sel.plataformas.map(platTxt), ...ui.sel.paises.map(pais),
     ...ui.excl.generos.map((x) => t('without', { x: genero(x) })), ...ui.excl.plataformas.map((x) => t('without', { x: platTxt(x) })), ...ui.excl.paises.map((x) => t('without', { x: pais(x) }))];
   return `<header class="top col"><div class="row"><h1 class="h1">${t('library')}</h1>
-      <a class="iconbtn${nSel ? ' dot' : ''}" href="#filtros" aria-label="${t('filters')}">${ICON.filter}</a></div>
+      <span class="row gap8"><a class="iconbtn add" href="#anadir" aria-label="${t('addSerie')}">${ICON.plus}</a><a class="iconbtn${nSel ? ' dot' : ''}" href="#filtros" aria-label="${t('filters')}">${ICON.filter}</a></span></div>
     <label class="search">${ICON.search}<input type="search" id="q" placeholder="${esc(t('searchAmong', { n: fmt(datos.vistas.length) }))}" aria-label="${t('search')}" value="${esc(ui.q)}" autocomplete="off"></label>
     <div class="chips hscroll0">${favChip}${tabs.map(([id, l, c]) => `<button class="chip${ui.tab === id ? ' on' : ''}" data-tab="${id}">${esc(l)} · ${fmt(c)}</button>`).join('')}</div>
     ${nSel ? `<div class="active"><span class="fsum">${esc(resumen.join(' · '))}</span><button data-clear>${t('rmFilters')}</button></div>` : ''}
@@ -258,14 +275,16 @@ function vistaFicha(id) {
       ${s.notas ? `<section class="card note"><div class="row"><span class="eyebrow">${t('NOTE')}</span>${verificado ? `<span class="badge">${t('verified')}</span>` : ''}</div><p>${esc(s.notas)}</p></section>` : ''}
       ${s.prioridad ? `<section class="card note"><span class="eyebrow">${t('PRIORITY')}</span><p>${esc(s.prioridad)}</p></section>` : ''}
       ${lista.length ? `<section><h2>${esc(titulo)}</h2><div class="hscroll flush">${lista.map((x, i) => poster(x, i, 's')).join('')}</div></section>` : ''}
+      ${s.anadida ? `<section class="row gap8 wrapr"><span class="appchip">${esc(t('addedApp'))}</span><button class="link" data-quitar="${esc(s.id)}">${esc(t('remove'))}</button></section>` : ''}
       ${notasTmdb.length ? `<section class="card note tmdbn"><span class="eyebrow">TMDB</span>${notasTmdb.map((x) => `<p>${esc(x)}</p>`).join('')}</section>` : ''}
-      <p class="foot">${s.lista === 'vista' ? t('tvmaze') + ' ' : ''}${tm ? `${esc(t('fromTmdb'))} <a href="https://www.themoviedb.org/tv/${tm.id}" target="_blank" rel="noopener">${esc(t('seeTmdb'))}</a>. ` : s.tmdb?.sin ? esc(t('noTmdb')) + ' ' : ''}${esc(t('inExcel', { h: s.origen.hoja, f: s.origen.fila }))}</p>
+      <p class="foot">${s.lista === 'vista' && !s.anadida ? t('tvmaze') + ' ' : ''}${tm ? `${esc(t('fromTmdb'))} <a href="https://www.themoviedb.org/tv/${tm.id}" target="_blank" rel="noopener">${esc(t('seeTmdb'))}</a>. ` : s.tmdb?.sin ? esc(t('noTmdb')) + ' ' : ''}${s.anadida ? '' : esc(t('inExcel', { h: s.origen.hoja, f: s.origen.fila }))}</p>
     </div>`;
 }
 
 function vistaPorVer() {
   const pv = datos.porVer;
-  if (!pv.length) return `<header class="top col"><h1 class="h1">${t('pileH')}</h1></header><div class="pad">${vacio(t('pileEmpty'))}</div>`;
+  const cabPV = (sub) => `<header class="top col"><div class="row"><h1 class="h1">${t('pileH')}</h1><a class="iconbtn add" href="#anadir" aria-label="${t('addSerie')}">${ICON.plus}</a></div>${sub}</header>`;
+  if (!pv.length) return `${cabPV('')}<div class="pad">${vacio(t('pileEmpty'))}</div>`;
   const pool = pv.filter((s) => !ui.cortas || (s.temporadas ?? 1) === 1);
   const x = pool.length ? pool[ui.pick % pool.length] : null;
   let pick = '';
@@ -278,8 +297,8 @@ function vistaPorVer() {
       <span class="pfoot2"><small>${esc(x.notas)}</small><span class="tcount"><b>${fmt(n)}</b><small>${esc(p(n, 'temporada').replace(/^\S+\s/, '').toUpperCase())}</small></span></span></a>`;
   }
   const filas = pv.map((s) => `<a class="lrow" href="#serie-${enc(s.id)}"><i style="background:${colorDe(s)[0]}"></i>
-    <span class="grow"><b>${esc(s.serie)}</b><small>${esc([s.categoria, pais(s.pais)].filter(Boolean).join(' · '))}</small></span><strong>${fmt(s.temporadas ?? 1)}</strong></a>`).join('');
-  return `<header class="top col"><h1 class="h1">${t('pileH')}</h1><p class="sub">${esc(t('pileSub', { s: p(pv.length, 'serie'), t: p(stats.resumen.temporadasPorVer, 'temporada') }))}</p></header>
+    <span class="grow"><b>${s.anadida ? '<i class="ndot" aria-hidden="true"></i>' : ''}${esc(s.serie)}</b><small>${esc([s.categoria, pais(s.pais)].filter(Boolean).join(' · '))}</small></span><strong>${fmt(s.temporadas ?? 1)}</strong></a>`).join('');
+  return `${cabPV(`<p class="sub">${esc(t('pileSub', { s: p(pv.length, 'serie'), t: p(stats.resumen.temporadasPorVer, 'temporada') }))}</p>`)}
     <section class="pad"><div class="eyebrow">${t('TONIGHT')}</div>${pick || vacio(t('noShort'))}
       <div class="grid2 gap10"><button class="btn primary" data-otra>${ICON.shuffle}${t('another')}</button><button class="btn${ui.cortas ? ' on' : ''}" data-cortas aria-pressed="${ui.cortas}">${t('shortOnly')}</button></div></section>
     <section class="pad"><h2>${t('tAll')}</h2>${filas}</section>`;
@@ -330,7 +349,11 @@ function vistaAjustes() {
   let datosHtml = '', avisosHtml = '';
   if (datos) {
     const f = datos.fuente;
-    datosHtml = `<div class="dcard"><div class="row"><span class="xls">${ICON.sheet}</span><span class="grow"><b>${esc(f.archivo || 'Excel')}</b><small>${esc(t('readOn', { d: fecha(f.cargadoEn) }))}${origen === 'incluida' ? ' · ' + esc(t('bundled')) : ''}</small></span></div>
+    const nA = anadidas.length;
+    const dl = `<button class="btn sm dl${nA ? '' : ' off'}" data-descargar ${nA ? '' : 'disabled'}>${ICON.download}${esc(t('dl'))}</button>
+      <p class="sub">${esc(t('nAdded', { s: p(nA, 'serie') }))}</p><p class="hint" id="dlmsg">${esc(ui.dlMsg || '')}</p>`;
+    datosHtml = `<div class="dcard"><div class="row"><span class="xls">${ICON.sheet}</span><span class="grow"><b>${esc(f.archivo || (f.vacio ? t('noExcel') : 'Excel'))}</b><small>${esc(t('readOn', { d: fecha(f.cargadoEn) }))}${origen === 'incluida' ? ' · ' + esc(t('bundled')) : ''}</small></span></div>
+      ${dl}
       <div class="row gap8"><span class="cnt"><b>${fmt(datos.vistas.length)}</b><small>${t('watched')}</small></span><span class="cnt"><b>${fmt(datos.porVer.length)}</b><small>${t('toWatch')}</small></span></div>
       <div class="grid2"><label class="btn primary sm">${t('update')}<input type="file" accept=".xlsx" data-file hidden></label>${origen === 'local' ? `<button class="btn sm danger" data-olvidar>${t('forget')}</button>` : ''}</div><p class="hint" id="err"></p></div>`;
     // Observaciones calculadas de los datos + avisos del núcleo (estos, en el idioma del Excel)
@@ -374,6 +397,105 @@ function vistaTmdb() {
     <p class="sub">${esc(t('tmdbWhat'))}</p></div></section>`;
 }
 
+// ---------- Añadir serie (buscador de TMDB)
+const add = { q: '', res: [], estado: '', ficha: null, vistas: 1, msg: '' };
+let tBusca = null;
+const INV_ISO = Object.fromEntries(Object.entries(ISO).map(([k, v]) => [v, k]));
+const paisEs = (iso) => { if (!iso) return ''; if (INV_ISO[iso]) return INV_ISO[iso]; try { return new Intl.DisplayNames(['es'], { type: 'region' }).of(iso); } catch { return iso; } };
+const nombrePais = (iso) => { try { return new Intl.DisplayNames([lang], { type: 'region' }).of(iso); } catch { return iso; } };
+function dondeEsta(id, nombre) {
+  const n = norm(nombre);
+  const x = [...datos.vistas, ...datos.porVer].find((s) => s.tmdb?.id === id || s.tmdbId === id || norm(s.original) === n || norm(s.serie) === n);
+  return x ? (x.lista === 'vista' ? t('inVistas') : t('inPorVer')) : '';
+}
+function miniPoster(r, w = 44, h = 64) {
+  const img = imagenTmdb(r.poster_path);
+  const c = G[GEN_ID[r.genre_ids?.[0] ?? r.genres?.[0]?.id]] || G.Otros;
+  return img ? `<img class="mp" src="${img}" width="${w}" height="${h}" alt="" loading="lazy">`
+    : `<span class="mp" style="width:${w}px;height:${h}px;background:${c[0]};color:${c[1]}">${esc((r.name || '?')[0])}</span>`;
+}
+const GEN_ID = { 10759: 'Action & Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family', 10762: 'Kids', 9648: 'Mystery', 10763: 'News', 10764: 'Reality', 10765: 'Sci-Fi & Fantasy', 10766: 'Soap', 10767: 'Talk', 10768: 'War & Politics', 37: 'Western' };
+function resultadosHtml() {
+  if (add.estado === 'buscando') return `<p class="sub center">${esc(t('searching'))}</p>`;
+  if (add.estado === 'error') return `<p class="hint center">${esc(t('netErr'))}</p>`;
+  if (!add.q.trim()) return `<p class="aempty">${esc(t('searchHint'))}</p>`;
+  if (!add.res.length) return `<p class="sub center">${esc(t('noRes'))}</p>`;
+  return add.res.map((r) => {
+    const ya = dondeEsta(r.id, r.original_name || r.name);
+    const meta = [(r.first_air_date || '').slice(0, 4), (r.origin_country || []).map(nombrePais).join(', ')].filter(Boolean).join(' · ');
+    const alt = r.original_name && r.original_name !== r.name ? ` <span class="sub">(${esc(r.original_name)})</span>` : '';
+    return `<button class="ares" data-elegir="${r.id}">${miniPoster(r)}<span class="grow"><b>${esc(r.name)}${alt}</b><small>${esc(meta)}</small></span>${ya ? `<small class="ya">${esc(ya)}</small>` : ICON.chev}</button>`;
+  }).join('');
+}
+function vistaAnadir() {
+  const cab = `<div class="grab"></div><div class="row sheethead"><h1 class="h1s">${t('add')}</h1><button class="link" data-cerrar>${t('close')}</button></div>`;
+  if (add.ficha) {
+    const d = add.ficha, hoy = new Date().toISOString().slice(0, 10);
+    const n = (d.seasons || []).filter((x) => x.season_number > 0 && x.air_date && x.air_date <= hoy).length;
+    const gen = GEN_ID[d.genres?.[0]?.id]; const [bg, fg] = G[gen] || G.Otros;
+    const plats = [...new Set(compactar(d, cacheT.pais).proveedores.map(plataformaDeProveedor).filter(Boolean))];
+    const ya = dondeEsta(d.id, d.original_name || d.name);
+    let fichas = '';
+    for (let k = 1; k <= n; k++) fichas += `<button class="tsel${k <= add.vistas ? ' on' : ''}" data-tsel="${k}" aria-pressed="${k <= add.vistas}">${k}</button>`;
+    const img = imagenTmdb(d.poster_path, 'w185');
+    return `<div class="sheet" role="dialog" aria-label="${t('addSerie')}">${cab}<div class="sheetbody">
+      <button class="link backr" data-volver>${ICON.back}${esc(t('results'))}</button>
+      <div class="aposter" style="--pbg:${bg};--pfg:${fg}"><i class="blob" style="width:220px;height:220px;right:-60px;top:-80px"></i>
+        <span class="grow"><span class="plat">${esc([plats[0] || t('unconf'), (d.origin_country || []).map(nombrePais).join(', ')].filter(Boolean).join(' · ').toUpperCase())}</span>
+        <b style="font-size:${ajusta(d.name, 40, ancho() - 150)}px">${esc(d.name)}</b></span>${img ? `<img src="${img}" width="64" height="92" alt="">` : ''}</div>
+      <p class="ameta">${esc([p(n, 'temporada'), (d.first_air_date || '').slice(0, 4)].filter(Boolean).join(' · '))}${d.original_name && d.original_name !== d.name ? ` · ${esc(d.original_name)}` : ''}</p>
+      ${ya ? `<p class="hint">${esc(ya)}</p>` : ''}
+      ${n ? `<h2 class="h3s">${esc(t('howMany'))}</h2><div class="tselrow">${fichas}</div>` : ''}
+      <div class="col gap10"><button class="btn primary big" data-addv ${n ? '' : 'disabled'}>${esc(t('addV'))}</button><button class="btn big outline" data-addp>${esc(t('addP'))}</button></div>
+      <p class="foot">${esc(t('fromTmdb'))}</p></div></div>`;
+  }
+  return `<div class="sheet" role="dialog" aria-label="${t('addSerie')}">${cab}<div class="sheetbody">
+    <label class="search">${ICON.search}<input type="search" id="aq" placeholder="${esc(t('searchHint'))}" value="${esc(add.q)}" autocomplete="off" aria-label="${t('search')}"></label>
+    <p class="sub">${esc(t('tmdbRes'))}</p><div id="ares">${resultadosHtml()}</div></div></div>`;
+}
+function buscarAdd(q) {
+  add.q = q; clearTimeout(tBusca);
+  if (!q.trim()) { add.res = []; add.estado = ''; $('#ares') && ($('#ares').innerHTML = resultadosHtml()); return; }
+  tBusca = setTimeout(async () => {
+    add.estado = 'buscando'; $('#ares') && ($('#ares').innerHTML = resultadosHtml());
+    try { const r = await buscarTmdb(q); if (add.q !== q) return; add.res = r.slice(0, 20); add.estado = ''; } catch { add.estado = 'error'; }
+    if ($('#ares')) $('#ares').innerHTML = resultadosHtml();
+  }, 350);
+}
+function toast(msg) {
+  let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.textContent = msg; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
+}
+function anadir(lista) {
+  const d = add.ficha; if (!d) return;
+  const plats = [...new Set(compactar(d, cacheT.pais).proveedores.map(plataformaDeProveedor).filter(Boolean))];
+  const a = nuevaAnadida(d, { lista, vistas: add.vistas, plataforma: plats[0] || '?', pais: paisEs((d.origin_country || [])[0]) });
+  anadidas = anadidas.filter((x) => x.clave !== a.clave).concat(a); guardarAnadidas(anadidas);
+  cacheT.series[norm(a.serie)] = { id: d.id, aprox: false, t: Date.now(), d: compactar(d, cacheT.pais) }; guardarCache(cacheT);
+  recalcular(); add.ficha = null;
+  toast(lista === 'vista' ? t('addedV') : t('addedP')); render();
+}
+async function descargarExcel() {
+  ui.dlMsg = '';
+  try {
+    let base = leerExcelOriginal();
+    if (!base) {
+      if (!datosExcel.fuente.vacio) { ui.dlMsg = t('dlNeedExcel'); return enSitio(() => {}); }
+      base = new Uint8Array(await (await fetch('plantilla.xlsx')).arrayBuffer());
+    }
+    const out = await exportarExcel(base, { vistas: anadidas.filter((a) => a.lista === 'vista').map(valoresExcel), porVer: anadidas.filter((a) => a.lista === 'porver').map(valoresExcel) });
+    const nombre = datosExcel.fuente.archivo || 'Mis series.xlsx';
+    const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const aEl = document.createElement('a'); aEl.href = url; aEl.download = nombre; document.body.append(aEl); aEl.click(); aEl.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    // El Excel descargado pasa a ser el de la app: las añadidas ya forman parte de él.
+    const nuevo = await cargarExcel(out.slice().buffer); nuevo.fuente.archivo = nombre;
+    datosExcel = nuevo; guardarLocal(nuevo); guardarExcelOriginal(out); origen = 'local';
+    anadidas = []; guardarAnadidas(anadidas); ui.dlMsg = t('dlDone');
+    enSitio(recalcular);
+  } catch (e) { ui.dlMsg = t('readErr', { e: e.message }); enSitio(() => {}); }
+}
+
 // ---------- iconos (trazo)
 const sv = (d, w = 20, sw = 2.2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -387,6 +509,8 @@ const ICON = {
   heart: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.1 5.2 3 1.6-1.9 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>',
   heartS: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.1 5.2 3 1.6-1.9 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>',
   minus: sv('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>', 14, 2.4),
+  plus: sv('<path d="M12 5v14M5 12h14"/>', 20, 2.4),
+  download: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 20, 2.4),
   sheet: sv('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 9h16M4 15h16M10 3v18"/>', 22),
 };
 
@@ -403,14 +527,24 @@ function render() {
   if (!datos) { main.innerHTML = vistaBienvenida(); nav.hidden = true; return; }
   nav.hidden = false;
   const esFicha = r.startsWith('serie-');
-  const esFiltros = r === 'filtros';
+  const esFiltros = r === 'filtros' || r === 'anadir';
   if (!esFicha && !esFiltros && !TABS.some(([x]) => x === r)) r = 'explorar';
   const tabActual = esFicha || esFiltros ? ultimaTab : r;
   if (!esFicha && !esFiltros) ultimaTab = r;
   document.body.dataset.view = esFicha ? 'ficha' : r;
   nav.innerHTML = TABS.map(([x, l]) => `<a href="#${x}"${x === tabActual ? ' aria-current="page"' : ''}>${t(l)}</a>`).join('');
+  if (r === 'anadir') {
+    const nuevo = !$('#sheet').querySelector('[aria-label="' + t('addSerie') + '"]');
+    $('#sheet').innerHTML = vistaAnadir(); $('#sheet').hidden = false;
+    if (!nuevo) $('#sheet .sheet')?.classList.add('quiet');
+    if (!main.innerHTML || ultimaTab === 'explorar' && !datos.vistas.length && !datos.porVer.length) main.innerHTML = vistaExplorar();
+    else if (!main.dataset.tab || main.dataset.tab !== ultimaTab) { main.innerHTML = ultimaTab === 'porver' ? vistaPorVer() : ultimaTab === 'numeros' ? vistaNumeros() : ultimaTab === 'biblioteca' ? vistaBiblioteca() : vistaExplorar(); main.dataset.tab = ultimaTab; if (ultimaTab === 'biblioteca') pintarGrid(); }
+    if (nuevo && !add.ficha) setTimeout(() => $('#aq')?.focus(), 60);
+    return;
+  }
   if (esFiltros) { $('#sheet').innerHTML = vistaFiltros(); $('#sheet').hidden = false; if (!$('#grid')) { main.innerHTML = vistaBiblioteca(); pintarGrid(); } return; }
   $('#sheet').hidden = true; $('#sheet').innerHTML = '';
+  main.dataset.tab = esFicha ? '' : r;
   main.innerHTML = esFicha ? vistaFicha(r.slice(6)) : r === 'biblioteca' ? vistaBiblioteca() : r === 'porver' ? vistaPorVer() : r === 'numeros' ? vistaNumeros() : vistaExplorar();
   if (r === 'biblioteca') pintarGrid();
   window.scrollTo(0, esFicha ? 0 : scrolls[r] || 0);
@@ -433,7 +567,7 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('[data-file]')) cargarArchivo(e.target);
   if (e.target.matches('[data-tmdb-pais]')) { cacheT.pais = e.target.value; guardarCache(cacheT); sincronizar(); render(); }
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'q') { ui.q = e.target.value; pintarGrid(); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'q') { ui.q = e.target.value; pintarGrid(); } if (e.target.id === 'aq') buscarAdd(e.target.value); });
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('button, a');
   if (!el) return;
@@ -458,14 +592,27 @@ document.addEventListener('click', async (e) => {
   else if (d.cortas !== undefined) enSitio(() => { ui.cortas = !ui.cortas; ui.pick = 0; });
   else if (d.lang) enSitio(() => setLang(d.lang));
   else if (d.tema) enSitio(() => { tema = d.tema; try { localStorage.setItem(CLAVE_TEMA, tema); } catch { /* sin almacenamiento */ } aplicaTema(); });
+  else if (d.empezar !== undefined) { datosExcel = datosVacios(); guardarLocal(datosExcel); origen = 'local'; recalcular(); location.hash = 'explorar'; render(); }
+  else if (d.cerrar !== undefined) { add.ficha = null; location.hash = ultimaTab; }
+  else if (d.elegir) {
+    const id = Number(d.elegir);
+    try { add.ficha = await fichaTmdb(id); const hoy = new Date().toISOString().slice(0, 10); add.vistas = Math.max(1, (add.ficha.seasons || []).filter((x) => x.season_number > 0 && x.air_date && x.air_date <= hoy).length); } catch { add.estado = 'error'; }
+    render(); $('#sheet .sheet')?.scrollTo?.(0, 0);
+  }
+  else if (d.volver !== undefined) { add.ficha = null; render(); }
+  else if (d.tsel) enSitio(() => { add.vistas = Number(d.tsel); });
+  else if (d.addv !== undefined) anadir('vista');
+  else if (d.addp !== undefined) anadir('porver');
+  else if (d.quitar) { anadidas = anadidas.filter((a) => a.clave !== d.quitar); guardarAnadidas(anadidas); recalcular(); history.length > 1 ? history.back() : (location.hash = ultimaTab); }
+  else if (d.descargar !== undefined) descargarExcel();
   else if (d.tmdbOn !== undefined) { cacheT.activo = !cacheT.activo; guardarCache(cacheT); enSitio(recalcular); if (cacheT.activo) sincronizar(); }
   else if (d.tmdbSync !== undefined) sincronizar(true);
   else if (d.olvidar !== undefined) {
-    borrarLocal(); ({ datos: datosExcel, origen } = await cargarInicial()); recalcular();
+    borrarLocal(); anadidas = []; guardarAnadidas(anadidas); ({ datos: datosExcel, origen } = await cargarInicial()); recalcular();
     location.hash = 'explorar'; render();
   }
 });
-$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') location.hash = 'biblioteca'; });
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') { add.ficha = null; location.hash = ruta() === 'anadir' ? ultimaTab : 'biblioteca'; } });
 addEventListener('scroll', () => { const r = ruta(); if (!r.startsWith('serie-') && r !== 'filtros') scrolls[r] = scrollY; }, { passive: true });
 addEventListener('hashchange', render);
 
@@ -473,4 +620,4 @@ addEventListener('hashchange', render);
 ({ datos: datosExcel, origen } = await cargarInicial());
 recalcular();
 render();
-if (datosExcel && navigator.onLine !== false && necesitaActualizar(datosExcel, cacheT)) sincronizar();
+if (datosBase && navigator.onLine !== false && necesitaActualizar(datosBase, cacheT)) sincronizar();

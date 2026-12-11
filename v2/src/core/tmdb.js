@@ -209,6 +209,13 @@ async function pedir(ruta, params = {}, intento = 0) {
 }
 
 const pedirFicha = (id) => pedir(`/tv/${id}`, { language: 'en-US', append_to_response: 'watch/providers' });
+export const fichaTmdb = pedirFicha;
+/** Buscador de «Añadir serie»: primera página de resultados de TMDB. */
+export async function buscarTmdb(q) {
+  const j = await pedir('/search/tv', { query: q, include_adult: 'false', language: 'en-US' });
+  return j.results || [];
+}
+export const imagenTmdb = (ruta, ancho = 'w92') => (ruta ? `https://image.tmdb.org/t/p/${ancho}${ruta}` : null);
 const estrenadasDe = (d, hoy) => (d.seasons || []).filter((x) => x.season_number > 0 && x.air_date && x.air_date <= hoy).length;
 
 /**
